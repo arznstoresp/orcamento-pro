@@ -12230,6 +12230,7 @@ function aplicarProtecaoAutofill(){
   }
   function gravarLocal(tipo,v){
     try{
+      if(tipo==='orcpro_hist'&&Array.isArray(v)){try{var _ids={};v.forEach(function(x){if(x&&x.id!=null)_ids[x.id]=1;});_paraLixeira(getHist().filter(function(x){return x.id!=null&&!_ids[x.id];}));}catch(e){}}
       if(RAW[tipo])localStorage.setItem(tipo,v&&v.raw!=null?v.raw:'');
       else if(CONTADORES[tipo])localStorage.setItem(tipo,String(v));
       else localStorage.setItem(tipo,JSON.stringify(v));
@@ -12376,25 +12377,30 @@ function aplicarProtecaoAutofill(){
             var cloudNovo=!m||Date.parse(c)>Date.parse(m.ts||0);
             if(locVazio||novo){
               var rem=filtrarTomb(tipo,await nuvemLer(tipo));
+              // o que foi salvo aqui enquanto a nuvem era baixada não pode ser sobrescrito: mescla com a leitura mais nova
+              if(rem!==undefined&&!vazio(rem,tipo)&&hash(rawLocal(tipo))!==h){var fr0=lerLocal(tipo);if(!vazio(fr0,tipo)){rem=filtrarTomb(tipo,mesclar(tipo,fr0,rem));precisaEnviar=true;}}
               if(rem!==undefined&&!vazio(rem,tipo)){if(gravarLocal(tipo,rem)){r.baixados++;r.mudou=true;}}
               meta.t[tipo]={ts:c,h:hash(rawLocal(tipo))};
             }else if(cloudNovo&&(!m||sujo)){
               var rem2=filtrarTomb(tipo,await nuvemLer(tipo));
-              var mer=filtrarTomb(tipo,(rem2===undefined||vazio(rem2,tipo))?loc:mesclar(tipo,loc,rem2));
+              var locF=lerLocal(tipo);// leitura nova: pode ter mudado enquanto a nuvem era baixada
+              var mer=filtrarTomb(tipo,(rem2===undefined||vazio(rem2,tipo))?locF:mesclar(tipo,locF,rem2));
               if(tipo===TOMB)tomb=mer||tomb;
-              if(JSON.stringify(mer)!==JSON.stringify(loc)){if(gravarLocal(tipo,mer)){r.baixados++;r.mudou=true;}}
+              if(JSON.stringify(mer)!==JSON.stringify(locF)){if(gravarLocal(tipo,mer)){r.baixados++;r.mudou=true;}}
               precisaEnviar=true;
             }else if(cloudNovo){
               var rem3=filtrarTomb(tipo,await nuvemLer(tipo));
+              if(rem3!==undefined&&!vazio(rem3,tipo)&&hash(rawLocal(tipo))!==h){var fr3=lerLocal(tipo);if(!vazio(fr3,tipo)){rem3=filtrarTomb(tipo,mesclar(tipo,fr3,rem3));precisaEnviar=true;}}
               if(rem3!==undefined&&!vazio(rem3,tipo)){if(gravarLocal(tipo,rem3)){r.baixados++;r.mudou=true;}}
-              meta.t[tipo]={ts:c,h:hash(rawLocal(tipo))};
+              if(precisaEnviar)meta.t[tipo]={ts:meta.t[tipo]?meta.t[tipo].ts:c,h:'pendente'};else meta.t[tipo]={ts:c,h:hash(rawLocal(tipo))};
             }else if(sujo){precisaEnviar=true;}
           }else if(!locVazio){precisaEnviar=true;}
           if(precisaEnviar){
-            var atual=lerLocal(tipo);
+            var atual=lerLocal(tipo),rawEnv=rawLocal(tipo);
             if(!vazio(atual,tipo)){
               var ts=await nuvemGravar(tipo,atual);
-              meta.t[tipo]={ts:ts,h:hash(rawLocal(tipo))};r.enviados++;
+              // hash do que FOI enviado: se algo mudou durante o envio, continua "sujo" e vai no próximo ciclo
+              meta.t[tipo]={ts:ts,h:hash(rawEnv)};r.enviados++;
             }
           }
           if(tipo===TOMB)tomb=getTomb();
