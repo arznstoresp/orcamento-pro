@@ -976,6 +976,7 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
             <option value="">Todos</option><option>Aguardando aprovação</option><option>Aprovado</option><option>Recusado</option><option>Em revisão</option><option>Expirado</option><option value="Vencido">⚠️ Vencido</option>
           </select>
           <button class="btn btn-out btn-sm" onclick="exportarHistXls()">📊 Excel</button>
+          <button class="btn btn-out btn-sm" onclick="abrirReciboModal()" title="Recibo sem orçamento">💵 Recibo avulso</button>
           <button class="btn btn-out btn-sm" onclick="abrirLixeira()" title="Orçamentos excluídos ou removidos, para recuperar">♻️ Lixeira</button>
           <button class="btn btn-brand btn-sm" id="btn-resolver-dup" onclick="resolverDuplicadosAuto()" style="display:none" title="Dá um número novo a todos os orçamentos duplicados de uma vez (nada é apagado)">🔢 Resolver todos os duplicados</button>
         </div>
@@ -5210,6 +5211,7 @@ function renderHistComDados(f,isFilter,filterLabel){
         '<button class="btn btn-wpp btn-acao" onclick="abrirFollowup(\''+h.id+'\')" title="Enviar por WhatsApp">💬</button>'+
         '<button class="btn btn-out btn-acao" onclick="duplicarOrcamento(\''+h.id+'\')" title="Duplicar orçamento">📑</button>'+
         '<button class="btn '+((h.cliente&&h.cliente.exigeNF)?'btn-brand':'btn-out')+' btn-acao" onclick="prepararNotaFiscal(\''+h.id+'\')" title="Preparar Nota Fiscal">🧾</button>'+
+        '<button class="btn btn-out btn-acao" onclick="abrirReciboModal(\''+h.id+'\')" title="Gerar recibo (cliente pagou)">💵</button>'+
         '<button class="btn btn-danger btn-acao" onclick="deletarOrcamento(\''+h.id+'\')" title="Excluir">🗑️</button>'+
       '</td>'+
     '</tr>';
@@ -8375,8 +8377,6 @@ function gerarReciboPagamento(contaId){
   if(!conta){var el=ge('receber-alertas');if(el){el.innerHTML='<div class="warn-box">⚠️ Conta a receber não encontrada.</div>';setTimeout(function(){el.innerHTML='';},4000);}return;}
   if(conta.status!=='pago'){var el2=ge('receber-alertas');if(el2){el2.innerHTML='<div class="warn-box">⚠️ Esta conta ainda não está marcada como paga.</div>';setTimeout(function(){el2.innerHTML='';},4000);}return;}
 
-  var cfg=getCfg();
-  var logo=localStorage.getItem('orcpro_logo')||'';
   var hist=getHist();
   var orcamento=hist.find(function(h){return h.id===conta.orcId;});
 
@@ -8386,13 +8386,22 @@ function gerarReciboPagamento(contaId){
     var todasC=getContasReceber();var ic=todasC.findIndex(function(c){return c.id===contaId;});
     if(ic>=0){todasC[ic].reciboNum=conta.reciboNum;saveContasReceber(todasC);}
   }
-  var numRecibo=conta.reciboNum;
+  _emitirReciboDoc(conta,orcamento,{numRecibo:conta.reciboNum});
+}
+// Monta e abre o recibo. 'conta' pode ser uma conta a receber ou um objeto equivalente; op.modo==='venda' gera o recibo de venda/quitação.
+function _emitirReciboDoc(conta,orcamento,op){
+  op=op||{};
+  var cfg=getCfg();
+  var logo=localStorage.getItem('orcpro_logo')||'';
+  var numRecibo=op.numRecibo;
   var dataEmissao=hoje();
   var cl=(orcamento&&orcamento.cliente)||{};
   var itens=orcamento&&orcamento.items?orcamento.items:[];
-  var totalPedido=orcamento?calcHistTotal(orcamento):conta.valor;
+  var totalPedido=op.totalPedido!=null?op.totalPedido:(orcamento?calcHistTotal(orcamento):conta.valor);
   var pagoAte=0;getContasReceber().forEach(function(c){if(c.orcId===conta.orcId&&c.status==='pago'&&((c.dataPgto||'')<=(conta.dataPgto||'9999')))pagoAte+=c.valor;});
-  var saldo=Math.max(0,totalPedido-pagoAte);
+  var saldo=op.saldo!=null?op.saldo:Math.max(0,totalPedido-pagoAte);
+  var docPagador=op.doc!=null?op.doc:(cl.doc||'');
+  var ehVenda=op.modo==='venda';
   var dtLonga=new Date((conta.dataPgto||dataEmissao)+'T12:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'});
   var e=function(t){return escHtml(String(t==null?'':t));};
   var logoHtml=logo?'<img src="'+logo+'" class="logo">':'';
@@ -8454,12 +8463,14 @@ function gerarReciboPagamento(contaId){
         '<div class="num"><div class="num-l">Recibo nº</div><div class="num-n">'+e(numRecibo)+'</div><div class="num-d">Emitido em '+fmtDt(dataEmissao)+'</div></div></div>'+
       '<h1>Recibo de pagamento</h1>'+
       '<div class="valor"><div><div class="valor-l">Valor recebido</div><div class="valor-n">'+fmt(conta.valor)+'</div></div><div class="valor-x">'+e(valorPorExtenso(conta.valor))+'</div></div>'+
-      '<p class="texto">Recebemos de <b>'+e(conta.clienteNome||'Cliente')+'</b>'+(cl.doc?' (CPF/CNPJ '+e(cl.doc)+')':'')+' a quantia de <b>'+fmt(conta.valor)+'</b>, referente à parcela <b>'+e(conta.parcela)+'</b> do pedido <b>#'+e(conta.orcNum)+'</b>, dando plena quitação do valor recebido nesta data.</p>'+
+      (ehVenda
+        ?'<p class="texto">'+(cfg.nome?'Recebemos':'Recebi')+' de <b>'+e(conta.clienteNome||'Cliente')+'</b>'+(docPagador?', inscrito(a) sob o nº <b>'+e(docPagador)+'</b>,':'')+' a importância de <b>'+fmt(conta.valor)+'</b> ('+e(valorPorExtenso(conta.valor).replace(/\.$/,''))+'), referente a <b>'+e(op.referencia||'venda de produtos/serviços')+'</b>'+(op.quitado?', <b>não restando nenhum pagamento pendente</b>.':', restando saldo de <b>'+fmt(saldo)+'</b> a receber.')+'</p>'
+        :'<p class="texto">Recebemos de <b>'+e(conta.clienteNome||'Cliente')+'</b>'+(docPagador?' (CPF/CNPJ '+e(docPagador)+')':'')+' a quantia de <b>'+fmt(conta.valor)+'</b>, referente à parcela <b>'+e(conta.parcela)+'</b> do pedido <b>#'+e(conta.orcNum)+'</b>, dando plena quitação do valor recebido nesta data.</p>')+
       '<div class="det">'+
         '<div><div class="dl">Data do pagamento</div><div class="dv">'+fmtDt(conta.dataPgto||dataEmissao)+'</div></div>'+
         '<div><div class="dl">Forma de pagamento</div><div class="dv">'+e(conta.formaPgto||'Não informado')+'</div></div>'+
-        '<div><div class="dl">Parcela</div><div class="dv">'+e(conta.parcela)+'</div></div>'+
-        '<div><div class="dl">Pedido / Orçamento</div><div class="dv">#'+e(conta.orcNum)+'</div></div>'+
+        (ehVenda?'<div><div class="dl">Situação</div><div class="dv">'+(op.quitado?'Quitado':'Pagamento parcial')+'</div></div>':'<div><div class="dl">Parcela</div><div class="dv">'+e(conta.parcela)+'</div></div>')+
+        '<div><div class="dl">Pedido / Orçamento</div><div class="dv">'+(conta.orcNum?'#'+e(conta.orcNum):'—')+'</div></div>'+
         '<div><div class="dl">Cliente</div><div class="dv">'+e(conta.clienteNome||'—')+'</div></div>'+
         '<div><div class="dl">Contato</div><div class="dv">'+e(conta.clienteWpp||cl.wpp||'—')+'</div></div>'+
       '</div>'+
@@ -8478,6 +8489,72 @@ function gerarReciboPagamento(contaId){
   if(!w){_vrOpErro('Seu navegador bloqueou a abertura da janela. Permita pop-ups para gerar o recibo.');return;}
   w.document.write(html);
   w.document.close();
+}
+
+// ── Recibo de venda: sai direto do orçamento (ou avulso), sem passar por Contas a Receber ──
+function abrirReciboModal(orcId){
+  var h=orcId?getHist().find(function(x){return x.id===orcId;}):null;
+  if(orcId&&!h)return;
+  var m=ge('modal-recibo');
+  if(!m){
+    m=document.createElement('div');m.id='modal-recibo';m.className='modal-overlay';
+    m.innerHTML='<div class="modal" style="width:560px;max-width:96vw"><div class="modal-title" id="rc-titulo">🧾 Gerar recibo</div>'+
+      '<input type="hidden" id="rc-orc">'+
+      '<div id="rc-info" class="info-box" style="margin-bottom:12px;font-size:12px"></div>'+
+      '<div class="g2"><div><label class="lbl" for="rc-nome">Nome de quem pagou</label><input id="rc-nome" placeholder="Cliente"></div>'+
+      '<div><label class="lbl" for="rc-doc">CPF / CNPJ de quem pagou</label><input id="rc-doc" maxlength="18" oninput="maskCpfCnpj(this)" placeholder="000.000.000-00"></div></div>'+
+      '<div class="g2" style="margin-top:8px"><div><label class="lbl" for="rc-valor">Valor recebido (R$)</label><input id="rc-valor" type="number" min="0" step="0.01" oninput="rcAtualizar()"></div>'+
+      '<div><label class="lbl" for="rc-data">Data do pagamento</label><input id="rc-data" type="date"></div></div>'+
+      '<div class="g2" style="margin-top:8px"><div><label class="lbl" for="rc-forma">Forma de pagamento</label><select id="rc-forma"><option>PIX</option><option>Dinheiro</option><option>Cartão de crédito</option><option>Cartão de débito</option><option>Transferência</option><option>Boleto</option></select></div>'+
+      '<div style="display:flex;align-items:flex-end"><label class="lbl" style="display:flex;gap:8px;align-items:center;font-weight:500;margin:0 0 10px"><input type="checkbox" id="rc-quit" style="width:auto"> Quitado (nenhum pagamento pendente)</label></div></div>'+
+      '<label class="lbl" for="rc-ref" style="margin-top:8px">Referente a (produtos ou serviços)</label><textarea id="rc-ref" rows="2"></textarea>'+
+      '<label class="lbl" for="rc-obs" style="margin-top:8px">Observações (opcional)</label><input id="rc-obs">'+
+      '<div class="modal-footer"><button class="btn btn-out" onclick="ge(\'modal-recibo\').className=\'modal-overlay\'">Cancelar</button><button class="btn btn-brand" onclick="confirmarRecibo()">🧾 Gerar recibo</button></div></div>';
+    document.body.appendChild(m);
+  }
+  ge('rc-orc').value=orcId||'';
+  ge('rc-titulo').textContent=orcId?'🧾 Recibo do orçamento #'+h.num:'🧾 Recibo avulso';
+  var total=h?calcHistTotal(h):0,pago=0;
+  if(h)getContasReceber().forEach(function(c){if(c.orcId===h.id&&c.status==='pago')pago+=c.valor;});
+  var saldoAntes=h?Math.max(0,total-pago):0;
+  window._rcSaldoAntes=saldoAntes;window._rcTotal=total;
+  ge('rc-info').innerHTML=h?('Total do orçamento: <b>'+fmt(total)+'</b>'+(pago?' · já registrado como pago em Contas a Receber: <b>'+fmt(pago)+'</b>':'')+'. Edite o valor se o cliente pagou só uma parte.'):'Preencha os dados de quem pagou e do que foi pago.';
+  setVal('rc-nome',h?(h.cliente&&h.cliente.nome)||'':'');
+  setVal('rc-doc',h?(h.cliente&&h.cliente.doc)||'':'');
+  setVal('rc-valor',h?(saldoAntes>0?saldoAntes:total).toFixed(2):'');
+  setVal('rc-data',hoje());
+  var forma='PIX';if(h&&h.pgto&&/dinheiro/i.test(h.pgto))forma='Dinheiro';else if(h&&h.pgto&&/cart/i.test(h.pgto))forma='Cartão de crédito';
+  setVal('rc-forma',forma);
+  var itens=h&&h.items?h.items:[];
+  var ref=itens.length?itens.slice(0,4).map(function(it){return(it.qty||1)+'x '+(it.desc||'item');}).join(', ')+(itens.length>4?' e outros itens':'')+' (pedido #'+h.num+')':'';
+  setVal('rc-ref',ref);setVal('rc-obs','');
+  ge('rc-quit').checked=h?true:true;
+  m.className='modal-overlay open';
+}
+function rcAtualizar(){
+  var v=parseFloat(val('rc-valor'))||0;
+  if(window._rcTotal>0)ge('rc-quit').checked=v>=(window._rcSaldoAntes>0?window._rcSaldoAntes:window._rcTotal)-0.005;
+}
+function confirmarRecibo(){
+  var valor=parseFloat(val('rc-valor'))||0;
+  if(!(valor>0)){alert('Informe o valor recebido.');return;}
+  var nome=val('rc-nome').trim();
+  if(!nome){alert('Informe o nome de quem pagou.');return;}
+  var orcId=val('rc-orc'),hist=getHist(),h=orcId?hist.find(function(x){return x.id===orcId;}):null;
+  var quitado=ge('rc-quit').checked;
+  var total=h?calcHistTotal(h):valor,pago=0;
+  if(h)getContasReceber().forEach(function(c){if(c.orcId===h.id&&c.status==='pago')pago+=c.valor;});
+  var saldo=h?Math.max(0,total-pago-valor):0;
+  if(quitado)saldo=0;
+  // o recibo de um orçamento mantém o mesmo número ao ser gerado de novo; recibo avulso ganha número novo
+  var numRecibo;
+  if(h){
+    if(!h.reciboNum){h.reciboNum=nextReciboNum();saveHist(hist);}
+    numRecibo=h.reciboNum;
+  }else numRecibo=nextReciboNum();
+  var conta={valor:valor,clienteNome:nome,clienteWpp:h&&h.cliente?h.cliente.wpp:'',parcela:'',orcNum:h?h.num:'',orcId:h?h.id:'',dataPgto:val('rc-data')||hoje(),formaPgto:val('rc-forma'),obs:val('rc-obs')};
+  ge('modal-recibo').className='modal-overlay';
+  _emitirReciboDoc(conta,h,{numRecibo:numRecibo,modo:'venda',doc:val('rc-doc'),referencia:val('rc-ref').trim(),quitado:quitado,saldo:saldo,totalPedido:h?total:valor});
 }
 
 function kpiCardGenerico(l,cls,ico,v,sub){
