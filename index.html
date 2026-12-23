@@ -8407,36 +8407,36 @@ function _emitirReciboDoc(conta,orcamento,op){
   var logoHtml=logo?'<img src="'+logo+'" class="logo">':'';
   var linhasItens=itens.slice(0,14).map(function(it){var sub=calcItemSub(it);return'<tr><td class="c-q">'+e(it.qty)+'</td><td>'+e(it.desc)+'</td><td class="c-v">'+fmt(parseFloat(it.price)||0)+'</td><td class="c-v">'+fmt(sub)+'</td></tr>';}).join('');
   var maisItens=itens.length>14?'<tr><td></td><td colspan="3" class="mais">+ '+(itens.length-14)+' item(ns) do pedido #'+e(conta.orcNum)+'</td></tr>':'';
-  var contato=[cfg.cnpj?'CNPJ '+cfg.cnpj:'',cfg.endereco||'',cfg.cidade||'',cfg.tel||'',cfg.email||'',cfg.site||''].filter(function(x){return x;}).map(e).join(' &nbsp;·&nbsp; ');
+  var _l1=[cfg.cnpj?'CNPJ '+cfg.cnpj:''].filter(Boolean),_l2=[cfg.endereco,cfg.cidade].filter(Boolean),_l3=[cfg.tel,cfg.email].filter(Boolean),_l4=[cfg.site].filter(Boolean);
+  var contato=[_l1,_l2,_l3,_l4].filter(function(l){return l.length;}).map(function(l){return'<div>'+l.map(e).join(' &nbsp;·&nbsp; ')+'</div>';}).join('');
 
   var html='<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Recibo '+e(numRecibo)+' — '+e(cfg.nome||'Empresa')+'</title>'+
   '<style>'+
     '*{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
     'body{font-family:"Segoe UI",Helvetica,Arial,sans-serif;background:#ececec;padding:24px;color:#1d1d1f}'+
-    '.doc{width:210mm;max-width:100%;min-height:277mm;margin:0 auto;background:#fff;padding:16mm 16mm 12mm;position:relative;box-shadow:0 4px 24px rgba(0,0,0,.12);display:flex;flex-direction:column}'+
-    '.doc::before{content:"";position:absolute;left:0;right:0;top:0;height:7mm;background:#FF6B00}'+
-    '.top{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-top:6mm;padding-bottom:6mm;border-bottom:1px solid #e3e3e3}'+
-    '.emp{display:flex;gap:14px;align-items:center;min-width:0}'+
-    '.logo{width:19mm;height:19mm;object-fit:contain;flex-shrink:0}'+
-    '.emp-nome{font-size:19px;font-weight:700;letter-spacing:-.01em;color:#111}'+
-    '.emp-info{font-size:10.5px;color:#666;margin-top:3px;line-height:1.55}'+
-    '.num{text-align:right;flex-shrink:0}'+
-    '.num-l{font-size:10px;font-weight:700;letter-spacing:.2em;color:#999;text-transform:uppercase}'+
-    '.num-n{font-size:30px;font-weight:800;color:#FF6B00;line-height:1.1;font-variant-numeric:tabular-nums}'+
-    '.num-d{font-size:11px;color:#777;margin-top:2px}'+
-    'h1{font-size:13px;letter-spacing:.28em;text-transform:uppercase;color:#111;margin:9mm 0 5mm;font-weight:700}'+
-    '.valor{border:2px solid #FF6B00;background:#FFF5EC;border-radius:10px;padding:6mm 8mm;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}'+
+    '.doc{width:210mm;max-width:100%;min-height:277mm;margin:0 auto;background:#fff;padding:12mm 16mm 12mm;position:relative;box-shadow:0 4px 24px rgba(0,0,0,.12);display:flex;flex-direction:column;border-top:3mm solid #FF6B00}'+
+    '.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:6mm;border-bottom:2px solid #111}'+
+    '.emp{display:flex;gap:5mm;align-items:center;min-width:0}'+
+    '.logo{max-width:36mm;max-height:30mm;width:auto;height:auto;object-fit:contain;flex-shrink:0}'+
+    '.emp-nome{font-size:18px;font-weight:800;letter-spacing:-.01em;color:#111;margin-bottom:2mm}'+
+    '.emp-info{font-size:10.5px;color:#444;line-height:1.65}'+
+    '.num{flex-shrink:0;text-align:center;border:2px solid #111;border-radius:3mm;padding:3mm 6mm;min-width:42mm}'+
+    '.num-t{font-size:20px;font-weight:900;letter-spacing:.14em;color:#111;line-height:1}'+
+    '.num-l{font-size:9px;font-weight:700;letter-spacing:.2em;color:#666;text-transform:uppercase;margin-top:3mm}'+
+    '.num-n{font-size:28px;font-weight:800;color:#E85D00;line-height:1.1;font-variant-numeric:tabular-nums}'+
+    '.num-d{font-size:10.5px;color:#555;margin-top:2mm;padding-top:2mm;border-top:1px solid #ccc}'+
+    'h1{display:none}'+
+    '.valor{border:2px solid #FF6B00;background:#FFF5EC;border-radius:10px;padding:6mm 8mm;margin-top:8mm;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}'+
     '.valor-l{font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#B54A00}'+
     '.valor-n{font-size:36px;font-weight:800;color:#E85D00;line-height:1.1;font-variant-numeric:tabular-nums}'+
     '.valor-x{font-size:11.5px;color:#7a4a22;font-style:italic;max-width:95mm;text-align:right;line-height:1.5}'+
-    '.texto{font-size:13px;line-height:1.85;color:#333;margin:7mm 0 6mm}'+
+    '.texto{font-size:14.5px;line-height:1.9;color:#222;margin:8mm 0 7mm;text-align:justify}'+
     '.texto b{color:#111}'+
-    '.det{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid #e3e3e3;border-radius:8px;overflow:hidden}'+
-    '.det>div{padding:3.2mm 4.5mm;border-right:1px solid #eee;border-bottom:1px solid #eee}'+
-    '.det>div:nth-child(3n){border-right:0}'+
-    '.det>div:nth-last-child(-n+3){border-bottom:0}'+
-    '.dl{font-size:8.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#E85D00;margin-bottom:2px}'+
-    '.dv{font-size:12.5px;color:#222}'+
+    '.det{display:grid;grid-template-columns:repeat(4,1fr);border:1.5px solid #222;border-radius:8px;overflow:hidden}'+
+    '.det>div{padding:3.2mm 4.5mm;border-right:1px solid #ccc}'+
+    '.det>div:last-child{border-right:0}'+
+    '.dl{font-size:8.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#666;margin-bottom:2px}'+
+    '.dv{font-size:13px;font-weight:600;color:#111}'+
     'h2{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#888;margin:7mm 0 2.5mm;font-weight:700}'+
     'table{width:100%;border-collapse:collapse;font-size:11.5px}'+
     'th{text-align:left;font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;color:#888;font-weight:700;padding:2mm 2mm;border-bottom:1.5px solid #222}'+
@@ -8460,8 +8460,7 @@ function _emitirReciboDoc(conta,orcamento,op){
   '</style></head><body>'+
     '<div class="doc">'+
       '<div class="top"><div class="emp">'+logoHtml+'<div><div class="emp-nome">'+e(cfg.nome||'Empresa')+'</div><div class="emp-info">'+contato+'</div></div></div>'+
-        '<div class="num"><div class="num-l">Recibo nº</div><div class="num-n">'+e(numRecibo)+'</div><div class="num-d">Emitido em '+fmtDt(dataEmissao)+'</div></div></div>'+
-      '<h1>Recibo de pagamento</h1>'+
+        '<div class="num"><div class="num-t">RECIBO</div><div class="num-l">Nº</div><div class="num-n">'+e(numRecibo)+'</div><div class="num-d">Emitido em '+fmtDt(dataEmissao)+'</div></div></div>'+
       '<div class="valor"><div><div class="valor-l">Valor recebido</div><div class="valor-n">'+fmt(conta.valor)+'</div></div><div class="valor-x">'+e(valorPorExtenso(conta.valor))+'</div></div>'+
       (ehVenda
         ?'<p class="texto">'+(cfg.nome?'Recebemos':'Recebi')+' de <b>'+e(conta.clienteNome||'Cliente')+'</b>'+(docPagador?', inscrito(a) sob o nº <b>'+e(docPagador)+'</b>,':'')+' a importância de <b>'+fmt(conta.valor)+'</b> ('+e(valorPorExtenso(conta.valor).replace(/\.$/,''))+'), referente a <b>'+e(op.referencia||'venda de produtos/serviços')+'</b>'+(op.quitado?', <b>não restando nenhum pagamento pendente</b>.':', restando saldo de <b>'+fmt(saldo)+'</b> a receber.')+'</p>'
@@ -8471,8 +8470,6 @@ function _emitirReciboDoc(conta,orcamento,op){
         '<div><div class="dl">Forma de pagamento</div><div class="dv">'+e(conta.formaPgto||'Não informado')+'</div></div>'+
         (ehVenda?'<div><div class="dl">Situação</div><div class="dv">'+(op.quitado?'Quitado':'Pagamento parcial')+'</div></div>':'<div><div class="dl">Parcela</div><div class="dv">'+e(conta.parcela)+'</div></div>')+
         '<div><div class="dl">Pedido / Orçamento</div><div class="dv">'+(conta.orcNum?'#'+e(conta.orcNum):'—')+'</div></div>'+
-        '<div><div class="dl">Cliente</div><div class="dv">'+e(conta.clienteNome||'—')+'</div></div>'+
-        '<div><div class="dl">Contato</div><div class="dv">'+e(conta.clienteWpp||cl.wpp||'—')+'</div></div>'+
       '</div>'+
       (itens.length?'<h2>Itens do pedido</h2><table><thead><tr><th class="c-q">Qtd</th><th>Descrição</th><th class="c-v">Unitário</th><th class="c-v">Subtotal</th></tr></thead><tbody>'+linhasItens+maisItens+'</tbody></table>':'')+
       '<div class="tot"><div><span>Total do pedido</span><span>'+fmt(totalPedido)+'</span></div><div class="forte"><span>Pago neste recibo</span><span>'+fmt(conta.valor)+'</span></div><div class="saldo"><span>Saldo restante do pedido</span><span>'+fmt(saldo)+'</span></div></div>'+
