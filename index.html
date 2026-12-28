@@ -429,6 +429,7 @@ body.papel-vendedor #view-cat table.cat th:nth-child(8),body.papel-vendedor #vie
 body.papel-vendedor #tmargem-wrap{display:none!important}
 /* Mockups que vêm do Gerador de Catálogo */
 .item-foto{width:34px;height:34px;object-fit:contain;background:#fff;border-radius:6px;vertical-align:middle;margin-right:6px;cursor:pointer}
+.item-cod{font-size:11px;font-weight:600;color:var(--brand-l);padding:2px 0 0 4px}
 .item-foto + input{width:calc(100% - 44px)!important;vertical-align:middle}
 .pv-mockups{margin-top:16px}
 .pv-mockups-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:6px}
@@ -2962,22 +2963,39 @@ function addItem(desc,qty,unit,price,di,prazoItem,cat,custo){
   return tr;
 }
 // Foto/mockup do item e vínculo (ref) com o produto do Gerador de Catálogo
-function vincularFotoItem(tr,foto,ref){
-  tr._foto=foto||'';tr._ref=ref||'';
-  var d=tr.querySelector('[data-f="desc"]').parentNode,im=d.querySelector('.item-foto');
+function vincularFotoItem(tr,foto,ref,cod){
+  tr._foto=foto||'';tr._ref=ref||'';tr._cod=cod||'';
+  var d=tr.querySelector('[data-f="desc"]').parentNode,im=d.querySelector('.item-foto'),c=d.querySelector('.item-cod');
+  // código do fornecedor: só na tela, não sai na impressão nem no link do cliente
+  if(tr._cod&&!c){c=document.createElement('div');c.className='item-cod';d.appendChild(c);}
+  if(c)c.textContent=tr._cod?'Cód. '+tr._cod:'';
   if(!tr._foto){if(im)im.remove();return;}
   if(!im){im=document.createElement('img');im.className='item-foto';im.alt='';im.title='Abrir no Gerador de Catálogo';im.onclick=function(){showView('gerador');};d.style.whiteSpace='nowrap';d.insertBefore(im,d.firstChild);}
   im.src=tr._foto;
 }
-// Chamada pelo Gerador de Catálogo (catalogo.html, no iframe). Reenviar atualiza os itens em vez de duplicar.
+// Orçamento que está no formulário, para o Gerador saber se há algo aberto e se já foi salvo
+function orcamentoAberto(){
+  var it=getItems().filter(function(i){return (i.desc||'').trim()||i.price>0;});
+  if(!it.length&&!val('cli-nome').trim())return null;
+  function resumo(e){return JSON.stringify([e.cliente,e.descGeral,e.frete,e.obs,e.desc,e.pgto,e.items.filter(function(i){return (i.desc||'').trim()||i.price>0;}).map(function(i){return[i.desc,i.qty,i.price,i.di,i.ref||''];})]);}
+  var h=window._editandoId&&getHist().find(function(o){return o.id===window._editandoId;}),salvo=false;
+  try{salvo=!!h&&resumo(h)===resumo(capturarEstado());}catch(e){}
+  return{num:val('orc-num'),refs:it.map(function(i){return i.ref;}).filter(Boolean),salvo:salvo};
+}
+// Chamada pelo Gerador de Catálogo (catalogo.html, no iframe). d.novo começa um orçamento limpo, com número novo.
+// Reenviar atualiza os itens em vez de duplicar.
 async function receberDoGerador(d){
   var lote='mock_'+Date.now();
   for(var i=0;i<d.itens.length;i++){
     // vai para o Storage, como as fotos de produto, para não encher o navegador
     if(d.itens[i].foto&&window._uploadFotoStorage)d.itens[i].foto=await window._uploadFotoStorage(d.itens[i].foto,lote,i);
   }
+  if(d.novo){window._confirmarLimparForm=true;limparForm();}
   if(d.cliente&&!val('cli-nome'))setVal('cli-nome',d.cliente);
   if(d.cnpj&&!val('cli-doc'))setVal('cli-doc',d.cnpj);
+  // cliente já cadastrado: completa os contatos que estão em branco
+  var cad=d.cliente&&_normNome(val('cli-nome'))===_normNome(d.cliente)&&getClientes().find(function(c){return _normNome(c.nome)===_normNome(d.cliente);});
+  if(cad)['doc','wpp','email','cep','end'].forEach(function(k){if(cad[k]&&!val('cli-'+k))setVal('cli-'+k,cad[k]);});
   var linhas=Array.from(document.querySelectorAll('#items-body tr:not(.cat-separator)')),cats=getCategorias();
   linhas.forEach(function(tr){
     function v(f){return tr.querySelector('[data-f="'+f+'"]').value;}
@@ -2990,11 +3008,11 @@ async function receberDoGerador(d){
     s('desc',it.nome.replace(/[<>]/g,''));s('qty',it.qtd);s('price',it.preco>0?it.preco.toFixed(2):'');
     tr.querySelector('[data-f="price"]').setAttribute('data-price-auto','0');
     tr.setAttribute('data-custo',it.custo||0);
-    vincularFotoItem(tr,it.foto,it.ref);
+    vincularFotoItem(tr,it.foto,it.ref,it.cod);
   });
   recalc();showView('form');
   var sem=d.itens.filter(function(it){return!(it.preco>0);}).length;
-  _histOpOk('✅ '+d.itens.length+' produto(s) no orçamento.'+(sem?' Falta o preço de venda em '+sem+'.':''));
+  _histOpOk('✅ '+(d.novo?'Orçamento #'+escHtml(val('orc-num'))+' pronto com '+d.itens.length+' produto(s). Confira e salve.':d.itens.length+' produto(s) no orçamento.')+(sem?' Falta o preço de venda em '+sem+'.':''));
 }
 // Calcula o preço de venda de um produto para uma quantidade, aplicando o maior nível de
 // desconto por quantidade (atacadoNiveis) cuja qtd mínima seja <= à quantidade informada.
@@ -3034,6 +3052,7 @@ function getItems(){
     var item={desc:g('desc'),qty:qty,unit:g('unit')||'un',price:price,di:di,sub:sub,prazoItem:g('prazo'),cat:g('cat'),custo:Math.max(custoProd,custoAttr)*qty};
     if(tr._foto)item.foto=tr._foto;
     if(tr._ref)item.ref=tr._ref;
+    if(tr._cod)item.cod=tr._cod;
     return item;
   });
 }
@@ -3657,7 +3676,7 @@ function _showToastGlobal(msg,tipo,dur){
   var t=ge('_toast-global');
   if(!t){
     t=document.createElement('div');t.id='_toast-global';
-    t.style.cssText='position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:99999;max-width:92vw;min-width:220px;pointer-events:auto;transition:opacity .25s';
+    t.style.cssText='position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:99999;max-width:92vw;min-width:220px;border-radius:10px;background:var(--dark-surface);pointer-events:auto;transition:opacity .25s';
     document.body.appendChild(t);
   }
   clearTimeout(t._timer);
@@ -5007,7 +5026,7 @@ function editarOrcamento(id){
   toggleModoOpcoes();ge('items-body').innerHTML='';iid=0;
   (h.items||[]).forEach(function(it){
     var tr=addItem(it.desc,it.qty,it.unit,it.price,it.di,it.prazoItem,it.cat,it.custo/Math.max(it.qty,1));
-    if(it.foto||it.ref){vincularFotoItem(tr,it.foto,it.ref);tr.querySelector('[data-f="price"]').setAttribute('data-price-auto','0');}
+    if(it.foto||it.ref){vincularFotoItem(tr,it.foto,it.ref,it.cod);tr.querySelector('[data-f="price"]').setAttribute('data-price-auto','0');}
   });
   if(h.parcelas){localStorage.setItem('orcpro_parcelas_tmp',JSON.stringify(h.parcelas));setVal('num-parcelas',h.parcelas.n);calcParcelas();}
   else{localStorage.removeItem('orcpro_parcelas_tmp');ge('parcelas-preview').style.display='none';}
@@ -10180,7 +10199,7 @@ function gerarLinkPublico(){
   var estado=capturarEstado();var cfg=getCfg();estado.cfg=cfg;
   // O link vai para o cliente: não leva custo, margem nem imagens (não cabem no endereço)
   delete estado.custoCalc;delete estado.margemCalc;
-  estado.items.forEach(function(it){delete it.custo;delete it.foto;delete it.ref;});
+  estado.items.forEach(function(it){delete it.custo;delete it.foto;delete it.ref;delete it.cod;});
   var encoded=btoa(unescape(encodeURIComponent(JSON.stringify(estado))));
   var base=window.location.href.split('?')[0].split('#')[0];
   var link=base+'?orc='+encoded;
@@ -11474,6 +11493,7 @@ function showView(name){
     gerador:''
   };
   ge('tb-actions').innerHTML=acts[name]||'';
+  if(name==='gerador'){try{ge('iframe-gerador').contentWindow.aoMostrarGerador();}catch(e){}}// ainda carregando
   if(name==='preview')buildPreview();
   if(name==='config'){fillConfigForm();renderFuncs();renderStorageMeter();}
   if(name==='cat')renderCat();
