@@ -1,5 +1,9 @@
+-- 1) Troque só os dois textos entre aspas abaixo. 2) Execute tudo de uma vez.
+select set_config('xbz.cnpj',  'COLE_AQUI_O_CNPJ',  false),
+       set_config('xbz.token', 'COLE_AQUI_O_TOKEN', false);
+
 -- Atualização diária da base da XBZ (tabelas produtos_xbz e precos_xbz).
--- Colar uma vez no SQL Editor do Supabase, trocando os dois valores abaixo.
+-- Colar uma vez no SQL Editor do Supabase. Conferido com o manual XBZ API V.002 (limite: 24 acessos por dia).
 -- ATENÇÃO: este repositório é público. Nunca salvar aqui o CNPJ ou o token reais.
 --
 -- O banco pede a lista completa à API de clientes da XBZ todo dia às 6h (Brasília)
@@ -20,8 +24,8 @@ revoke all on schema xbz from public, anon, authenticated;
 -- Credenciais guardadas no cofre do Supabase
 do $$
 declare
-  v_cnpj  text := 'COLE_AQUI_O_CNPJ';
-  v_token text := 'COLE_AQUI_O_TOKEN';
+  v_cnpj  text := current_setting('xbz.cnpj');
+  v_token text := current_setting('xbz.token');
   v_id uuid;
   r record;
 begin
@@ -42,7 +46,12 @@ create table if not exists xbz.copia_precos   as select * from public.precos_xbz
 alter table public.precos_xbz
   add column if not exists estoque integer,
   add column if not exists imagem_url text,
-  add column if not exists reposicao text;
+  add column if not exists reposicao text,
+  add column if not exists ncm text,
+  add column if not exists peso numeric,
+  add column if not exists altura numeric,
+  add column if not exists largura numeric,
+  add column if not exists profundidade numeric;
 
 create table if not exists xbz.atualizacoes (
   id bigint generated always as identity primary key,
@@ -53,6 +62,10 @@ create table if not exists xbz.atualizacoes (
   itens integer,
   detalhe text
 );
+
+alter table xbz.copia_produtos enable row level security;
+alter table xbz.copia_precos   enable row level security;
+alter table xbz.atualizacoes   enable row level security;
 
 create or replace function xbz.numero(t text) returns numeric
 language sql immutable set search_path = '' as $$
@@ -95,10 +108,15 @@ begin
            nullif(trim(i->>'CodigoXbz'), '') as sku,
            nullif(trim(i->>'Nome'), '') as nome,
            nullif(trim(i->>'Descricao'), '') as descricao,
-           nullif(trim(i->>'WebTipo'), '') as categoria,
+           -- WebTipo também traz a etiqueta de saldo, que não é categoria
+           case when trim(i->>'WebTipo') not in ('', 'PONTA DE ESTOQUE') then trim(i->>'WebTipo') end as categoria,
            nullif(trim(i->>'ImageLink'), '') as imagem,
            nullif(trim(i->>'SiteLink'), '') as link,
-           nullif(trim(i->>'ReposicaoDataPrevista'), '') as reposicao,
+           -- 0001-01-01 = sem data prevista
+           case when i->>'ReposicaoDataPrevista' !~ '^0001' then nullif(left(trim(i->>'ReposicaoDataPrevista'), 10), '') end as reposicao,
+           nullif(trim(i->>'Ncm'), '') as ncm,
+           xbz.numero(i->>'Peso') as peso, xbz.numero(i->>'Altura') as altura,
+           xbz.numero(i->>'Largura') as largura, xbz.numero(i->>'Profundidade') as profundidade,
            coalesce(xbz.numero(i->>'PrecoVenda'), 0) as preco,
            greatest(coalesce(xbz.numero(i->>'QuantidadeDisponivel'), 0), 0)::integer as estoque
     from jsonb_array_elements(p_lista) i
@@ -127,14 +145,15 @@ begin
     sku = coalesce(n.sku, p.sku), preco = n.preco, estoque = n.estoque,
     preco_texto = 'R$ ' || translate(to_char(n.preco, 'FM999,990.00'), ',.', '.,'),
     disponivel = case when n.preco <= 0 then 'CONSULTE' when n.estoque > 0 then 'SIM' else 'INDISPONÍVEL' end,
-    imagem_url = coalesce(n.imagem, p.imagem_url), reposicao = n.reposicao, atualizado_em = now()
+    imagem_url = coalesce(n.imagem, p.imagem_url), reposicao = n.reposicao,
+    ncm = n.ncm, peso = n.peso, altura = n.altura, largura = n.largura, profundidade = n.profundidade, atualizado_em = now()
   from pg_temp.xbz_nova n where n.variante = p.codigo_variante;
 
-  insert into public.precos_xbz (codigo_xbz, codigo_variante, sku, preco, preco_texto, disponivel, estoque, imagem_url, reposicao, atualizado_em)
+  insert into public.precos_xbz (codigo_xbz, codigo_variante, sku, preco, preco_texto, disponivel, estoque, imagem_url, reposicao, ncm, peso, altura, largura, profundidade, atualizado_em)
   select n.modelo, n.variante, n.sku, n.preco,
          'R$ ' || translate(to_char(n.preco, 'FM999,990.00'), ',.', '.,'),
          case when n.preco <= 0 then 'CONSULTE' when n.estoque > 0 then 'SIM' else 'INDISPONÍVEL' end,
-         n.estoque, n.imagem, n.reposicao, now()
+         n.estoque, n.imagem, n.reposicao, n.ncm, n.peso, n.altura, n.largura, n.profundidade, now()
   from pg_temp.xbz_nova n
   where not exists (select 1 from public.precos_xbz p where p.codigo_variante = n.variante);
 
@@ -191,5 +210,7 @@ select cron.schedule('xbz-gravar', '*/5 * * * *', 'select xbz.gravar()');
 select xbz.pedir();
 
 commit;
+
+select 'Tudo certo! A base fica pronta em até 10 minutos.' as resultado;
 
 -- Para conferir depois:  select * from xbz.atualizacoes order by id desc limit 5;
