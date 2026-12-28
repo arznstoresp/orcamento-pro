@@ -8870,7 +8870,7 @@ function openCustoModal(id){
     if(c){
       setVal('custo-desc',c.desc);setVal('custo-tipo',c.tipo);
       setVal('custo-dia-vencimento',c.diaVencimento||'');
-      var valoresAno=(c.valoresPorMes&&c.valoresPorMes[String(anoAtual)])||{};
+      var valoresAno=valoresCustoNoAno(c,anoAtual);
       // valor fixo: usa o valor do mês atual (ou primeiro valor encontrado) como referência
       var mesAtualIdx=new Date().getMonth();
       var valorRef=valoresAno[mesAtualIdx]!=null?valoresAno[mesAtualIdx]:Object.values(valoresAno)[0];
@@ -8957,7 +8957,7 @@ function quickEditCustoMes(id,ano,mesIdx,novoValor){
   if(!c)return;
   if(!c.valoresPorMes)c.valoresPorMes={};
   var anoStr=String(ano);
-  if(!c.valoresPorMes[anoStr])c.valoresPorMes[anoStr]={};
+  if(!c.valoresPorMes[anoStr])c.valoresPorMes[anoStr]=valoresCustoNoAno(c,ano);
   var v=parseFloat(novoValor);
   if(novoValor===''||isNaN(v)){delete c.valoresPorMes[anoStr][mesIdx];}
   else{
@@ -8972,16 +8972,27 @@ function quickEditCustoMes(id,ano,mesIdx,novoValor){
   renderMEI();
 }
 
+// Valores do custo no ano. Custo fixo ainda sem lançamento no ano repete o último valor do ano anterior
+// (antes, todo custo fixo sumia em 1º de janeiro até ser relançado).
+function valoresCustoNoAno(c,ano){
+  var vp=c.valoresPorMes||{};
+  if(vp[String(ano)]||c.tipo!=='fixo')return vp[String(ano)]||{};
+  var anterior=Object.keys(vp).map(Number).filter(function(a){return a<Number(ano);}).sort(function(a,b){return b-a;})[0];
+  if(!anterior)return{};
+  var v=null;for(var m=11;m>=0&&v==null;m--)v=vp[anterior][m];
+  var r={};if(v!=null)for(var i=0;i<12;i++)r[i]=v;
+  return r;
+}
 function getCustosDoMes(ano,mesIdx){
   migrarCustosAntigos();
   return getCustos().filter(function(c){
-    return c.valoresPorMes&&c.valoresPorMes[String(ano)]&&c.valoresPorMes[String(ano)][mesIdx]!=null;
+    return valoresCustoNoAno(c,ano)[mesIdx]!=null;
   }).map(function(c){
     var dia=c.diaVencimento||10;
     var venc=new Date(Number(ano),mesIdx,Math.min(dia,28)).toISOString().substring(0,10);
     var pagoKey=ano+'_'+mesIdx;
     var pago=!!(c.pagosPorMes&&c.pagosPorMes[pagoKey]);
-    return{id:c.id,desc:c.desc,tipo:c.tipo,valor:c.valoresPorMes[String(ano)][mesIdx],vencimento:venc,pago:pago,mesIdx:mesIdx,ano:ano};
+    return{id:c.id,desc:c.desc,tipo:c.tipo,valor:valoresCustoNoAno(c,ano)[mesIdx],vencimento:venc,pago:pago,mesIdx:mesIdx,ano:ano};
   });
 }
 function getTotalCustosAno(ano){
@@ -9051,18 +9062,11 @@ function resumoCustosFixos(){
     if(valor<=0||vistos[k])return;// mesmo custo lançado em duas telas conta uma vez só
     vistos[k]=1;linhas.push({desc:desc,valor:valor});
   }
-  var doMes=getCustosDoMes(ano,mes);
-  doMes.forEach(function(c){add(c.desc,c.valor);});
-  // custo fixo lançado só até o ano passado continua valendo na virada do ano
-  getCustos().forEach(function(c){
-    if(c.tipo!=='fixo'||!c.valoresPorMes||c.valoresPorMes[String(ano)])return;
-    var ant=c.valoresPorMes[String(ano-1)];if(!ant)return;
-    var v=ant[11]!=null?ant[11]:0;add(c.desc,v);
-  });
+  getCustosDoMes(ano,mes).forEach(function(c){add(c.desc,c.valor);});
   getDespesas().forEach(function(d){if(d.recorrente==='mensal'&&d.data&&d.data<=hoje())add(d.desc,d.valor);});
   getPagamentosRH().forEach(function(p){add('Pagamento: '+(p.nome||'equipe'),p.valor);});
-  var das=parseFloat(getCfg().dasMensal)||0,temDas=linhas.some(function(l){return/\bdas\b|^mei$|(guia|imposto|boleto).*\bmei\b|simples nacional/.test(normalizarTextoCusto(l.desc));});
-  if(!temDas)add('DAS do MEI',das);
+  var das=parseFloat(getCfg().dasMensal)||0;
+  add('DAS do MEI',dasForaDosCustos(linhas));
   // vendas aprovadas sem o frete, que é repassado ao cliente
   function chaveMes(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
   var aprov=getHist().filter(function(h){return h.status==='Aprovado'&&h.data;});
@@ -9082,18 +9086,27 @@ function resumoCustosFixos(){
   var media=n?comVenda.slice(0,n).reduce(function(a,v){return a+v;},0)/n:0;
   return{linhas:linhas,total:linhas.reduce(function(a,l){return a+l.valor;},0),das:das,coberto:mesAtual.sobra,semCusto:mesAtual.semCusto,mediaVendas:media,mesesMedia:n,mes:MESES_NOMES_CURTO[mes].toLowerCase()+'/'+ano};
 }
+// Valor do DAS de Minha Empresa, ou 0 se ele já foi lançado como custo ou despesa
+function dasForaDosCustos(lista){
+  var ja=lista.some(function(l){return/\bdas\b|^mei$|(guia|imposto|boleto).*\bmei\b|simples nacional/.test(normalizarTextoCusto(l.desc));});
+  return ja?0:parseFloat(getCfg().dasMensal)||0;
+}
 function normalizarTextoCusto(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();}
 
 // ═══════════════════════════════════════════════════
 // BREAK-EVEN E PRÓ-LABORE
 // ═══════════════════════════════════════════════════
 function calcularBreakEven(ano,mesIdx,ticketMedio){
-  var custosFixosVar=getCustosDoMes(ano,mesIdx).reduce(function(a,c){return a+c.valor;},0);
+  var custosMes=getCustosDoMes(ano,mesIdx);
+  var chave=ano+'-'+String(mesIdx+1).padStart(2,'0');
+  var despesasMes=expandirDespesasRecorrentes(getDespesas(),ano).filter(function(d){return d.data&&d.data.substring(0,7)===chave;});
+  var das=dasForaDosCustos(custosMes.concat(despesasMes));
+  var custosFixosVar=custosMes.reduce(function(a,c){return a+c.valor;},0)+das;
   var rh=getTotalRHMensal();
   var custosTotaisFixos=custosFixosVar+rh;
   // Break-even simplificado: quanto preciso faturar para cobrir custos fixos + RH
   // (assumindo que o custo variável do produto já está embutido na margem de cada orçamento)
-  return{custosFixosVar:custosFixosVar,rh:rh,totalFixo:custosTotaisFixos,faturamentoNecessario:custosTotaisFixos};
+  return{das:das,custosFixosVar:custosFixosVar,rh:rh,totalFixo:custosTotaisFixos,faturamentoNecessario:custosTotaisFixos};
 }
 
 function renderBreakEvenEProlabore(anoSel,mesesData,mesAtualIdx){
@@ -9110,7 +9123,7 @@ function renderBreakEvenEProlabore(anoSel,mesesData,mesAtualIdx){
 
   ge('mei-breakeven').innerHTML=
     '<div class="g3" style="margin-bottom:12px">'+
-      beCard('Custos Fixos/Variáveis',fmt(be.custosFixosVar),'var(--yellow)')+
+      beCard('Custos Fixos/Variáveis'+(be.das?' + DAS':''),fmt(be.custosFixosVar),'var(--yellow)')+
       beCard('RH (Salários/Comissões)',fmt(be.rh),'var(--blue)')+
       beCard('Total a cobrir por mês',fmt(be.totalFixo),'var(--red)')+
     '</div>'+
@@ -9133,22 +9146,41 @@ function renderBreakEvenEProlabore(anoSel,mesesData,mesAtualIdx){
     '</div>';
   }
 
-  // ── Pró-labore ──
-  var lucroLiquidoMes=receitaMesRef-(mesesData[mesRef]?mesesData[mesRef].custo:0)-be.totalFixo-(mesesData[mesRef]?mesesData[mesRef].despesa:0);
-  var prolaboreSugerido=lucroLiquidoMes>0?lucroLiquidoMes*(prolaborePct/100):0;
+  // ── Pró-labore ── a retirada sai do último mês fechado; o mês em andamento é só parcial
+  var emAndamento=Number(anoSel)===hoje2.getFullYear();
+  var fechado=emAndamento?new Date(hoje2.getFullYear(),hoje2.getMonth()-1,1):new Date(Number(anoSel),11,1);
+  var r=calcularRetirada(fechado.getFullYear(),fechado.getMonth(),prolaborePct);
+  var parcial=emAndamento?calcularRetirada(hoje2.getFullYear(),hoje2.getMonth(),prolaborePct):null;
+  function nomeMes(x){return MESES_NOMES_CURTO[x.mes]+'/'+x.ano;}
   ge('mei-prolabore').innerHTML=
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'+
-      '<span style="font-size:12px;color:rgba(255,255,255,.55)">Lucro líquido estimado de '+MESES_NOMES_CURTO[mesRef]+'</span>'+
-      '<span style="font-size:15px;font-weight:700;color:'+(lucroLiquidoMes>=0?'var(--green)':'var(--red)')+'">'+fmt(lucroLiquidoMes)+'</span>'+
+      '<span style="font-size:12px;color:rgba(255,255,255,.55)">Lucro líquido estimado de '+nomeMes(r)+' (mês fechado)</span>'+
+      '<span style="font-size:15px;font-weight:700;color:'+(r.lucro>=0?'var(--green)':'var(--red)')+'">'+fmt(r.lucro)+'</span>'+
     '</div>'+
     '<div style="background:rgba(255,107,0,.08);border:1px solid var(--brand-glow);border-radius:10px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center">'+
       '<div>'+
         '<div style="font-size:11px;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Retirada sugerida ('+prolaborePct+'% do lucro)</div>'+
-        '<div style="font-size:22px;font-weight:800;color:var(--brand)">'+fmt(Math.max(0,prolaboreSugerido))+'</div>'+
+        '<div style="font-size:22px;font-weight:800;color:var(--brand)">'+fmt(r.retirada)+'</div>'+
+        (r.lucro>0?'<div style="font-size:12px;color:rgba(255,255,255,.55);margin-top:3px">'+fmt(r.lucro-r.retirada)+' ficam na empresa</div>':'')+
       '</div>'+
       '<button class="btn btn-out btn-sm" onclick="showView(\'config\')">⚙️ Ajustar %</button>'+
     '</div>'+
-    (lucroLiquidoMes<=0?'<div style="font-size:11px;color:var(--red);margin-top:8px">⚠️ Lucro negativo ou zerado neste mês — sem margem para retirada de pró-labore sem afetar o caixa do negócio.</div>':'');
+    (r.lucro<=0?'<div style="font-size:11px;color:var(--red);margin-top:8px">⚠️ Lucro negativo ou zerado neste mês — sem margem para retirada de pró-labore sem afetar o caixa do negócio.</div>':'')+
+    (r.semCusto?'<div style="font-size:12px;color:var(--yellow);margin-top:8px;line-height:1.5">⚠️ '+(r.semCusto===1?'1 venda aprovada de '+nomeMes(r)+' está sem custo':r.semCusto+' vendas aprovadas de '+nomeMes(r)+' estão sem custo')+', então a retirada aparece maior do que deveria. Clique em Informar custo, no Histórico.</div>':'')+
+    (parcial?'<div style="font-size:12px;color:rgba(255,255,255,.55);margin-top:8px">'+nomeMes(parcial)+' até agora: lucro de '+fmt(parcial.lucro)+(parcial.retirada>0?', retirada de '+fmt(parcial.retirada)+' se o mês fechasse hoje':'')+'.</div>':'');
+}
+// Lucro que pode virar retirada num mês: vendas aprovadas sem frete (repassado ao cliente),
+// menos custo das vendas, custos fixos, folha, DAS e despesas.
+function calcularRetirada(ano,mesIdx,pct){
+  var chave=ano+'-'+String(mesIdx+1).padStart(2,'0'),lucro=0,semCusto=0;
+  getHist().forEach(function(h){
+    if(h.status!=='Aprovado'||!h.data||h.data.substring(0,7)!==chave)return;
+    var custo=parseFloat(h.custoCalc)||0;
+    lucro+=calcHistTotal(h)-(parseFloat(h.frete)||0)-custo;if(!custo)semCusto++;
+  });
+  expandirDespesasRecorrentes(getDespesas(),ano).forEach(function(d){if(d.data&&d.data.substring(0,7)===chave)lucro-=parseFloat(d.valor)||0;});
+  lucro-=calcularBreakEven(ano,mesIdx).totalFixo;
+  return{ano:ano,mes:mesIdx,lucro:lucro,semCusto:semCusto,retirada:lucro>0?lucro*pct/100:0};
 }
 
 function renderMEI(){
@@ -9348,7 +9380,7 @@ function renderMEI(){
     if(custosEmpty)custosEmpty.style.display='none';
     var statusBadgeCusto={pendente:'<span class="badge bp">⏳ Pendente</span>',vencido:'<span class="badge br">⚠️ Vencido</span>',pago:'<span class="badge bo">✅ Pago</span>'};
     custosTbody.innerHTML=todosCustos.map(function(c){
-      var valoresAno=(c.valoresPorMes&&c.valoresPorMes[anoSel])||{};
+      var valoresAno=valoresCustoNoAno(c,anoSel);
       var valorMesAtual=valoresAno[mesParaEditar];
       var valorMesAtualFmt=valorMesAtual!=null?Number(valorMesAtual).toFixed(2):'';
       // histórico: quantos meses já preenchidos e total do ano
