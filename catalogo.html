@@ -1290,11 +1290,11 @@ function codModelo(c){ return String(c||"").split("-")[0]; }
 /* cores e disponibilidade: só existem em texto na base sincronizada, na página do fornecedor são desenhos */
 var CORES={AZU:"Azul",AZE:"Azul escuro",AZC:"Azul claro",PRE:"Preto",BCO:"Branco",CIN:"Cinza",CZE:"Cinza escuro",CZC:"Cinza claro",VD:"Verde",VDE:"Verde escuro",VDC:"Verde claro",VM:"Vermelho",ROS:"Rosa",ROX:"Roxo",MAR:"Marrom",LAR:"Laranja",AMA:"Amarelo",BEG:"Bege",TRA:"Transparente",PRA:"Prata",DOU:"Dourado",BRO:"Bronze",INO:"Inox",BMB:"Bambu",KRA:"Kraft",CRE:"Creme",COL:"Colorido",MAD:"Madeira"};
 function listaCores(v){
-  var c=v.filter(function(q){ return /-/.test(q.codigo_variante); }).map(function(q){ var k=String(q.codigo_variante).replace(/^[^-]*-/,"").toUpperCase(); return {c:k,n:k.split("/").filter(function(s,i,a){ return a.indexOf(s)===i; }).map(function(s){ return CORES[s]||s; }).join(" e "),s:String(q.disponivel||"").toUpperCase()}; });
+  var c=v.filter(function(q){ return /-/.test(q.codigo_variante); }).map(function(q){ var k=String(q.codigo_variante).replace(/^[^-]*-/,"").toUpperCase(); return {c:k,n:k.split("/").filter(function(s,i,a){ return a.indexOf(s)===i; }).map(function(s){ return CORES[s]||s; }).join(" e "),s:String(q.disponivel||"").toUpperCase(),q:vazio(q.estoque)?"":Number(q.estoque)}; });
   return c.length?{cores:c,coresData:String(v[0].atualizado_em||"").slice(0,10)}:null;
 }
 async function coresXbz(cod){
-  return cod?listaCores(await baseXbz("precos_xbz?select=codigo_variante,disponivel,atualizado_em&order=codigo_variante.asc&limit=60&codigo_xbz=eq."+encodeURIComponent(codModelo(cod)))):null;
+  return cod?listaCores(await baseXbz("precos_xbz?select=*&order=codigo_variante.asc&limit=60&codigo_xbz=eq."+encodeURIComponent(codModelo(cod)))):null;
 }
 async function entrarXbz(d){
   // quem entrou só pelo código do modelo (17010B) é completado pela página da cor (17010B-PRE)
@@ -1313,8 +1313,9 @@ async function entrarXbz(d){
   abrirSo(p); renderList(); schedule();
   if(!p.xbz.cores) coresXbz(p.xbz.cod).then(function(c){ if(c){ Object.assign(p.xbz,c); renderList(); } }).catch(function(e){ console.warn("[cores]",e); });
   var ok=(p.base&&p.base.img)?true:await porFoto(p,d.foto);
-  var falta=[]; if(!p.xbz.custo) falta.push("preço original"); if(p.xbz.estoque==="") falta.push("estoque"); if(!ok) falta.push("foto");
+  var falta=[]; if(!p.xbz.custo) falta.push("preço original"); var porCor=vazio(p.xbz.estoque)&&(p.xbz.cores||[]).some(function(c){ return !vazio(c.q); }); if(vazio(p.xbz.estoque)&&!porCor) falta.push("estoque"); if(!ok) falta.push("foto");
   p.aviso=falta.length?"Não veio: "+falta.join(", ")+"."+(ok?"":' Para a foto, clique nela com o botão direito na XBZ, escolha "Copiar imagem" e cole aqui.'):"";
+  if(porCor) p.aviso=("O estoque muda por cor e está na ficha. Para trazer o de uma cor, busque pelo código dela, como "+codModelo(p.xbz.cod)+"-"+p.xbz.cores[0].c+". "+p.aviso).trim();
   if(d.duvida) p.aviso="Encontrei só pelo código. Confira se é este produto. "+p.aviso;
   renderList();
   return {ja:ja,cod:d.x.cod};
@@ -1334,6 +1335,7 @@ function pistasXbz(link){
 async function baseXbz(caminho){
   var r=await fetch(SU+"/rest/v1/"+caminho,{headers:{apikey:SK,Authorization:"Bearer "+SK}}); if(!r.ok) throw new Error("HTTP "+r.status); return r.json();
 }
+/* select=*: estoque, imagem_url e reposicao só existem em precos_xbz depois que a atualização diária for ligada */
 async function buscarXbz(link){
   var k=pistasXbz(link), fil=[];
   if(k.seg.length>=5) fil.push('link_fornecedor.ilike."*'+k.seg.replace(/[^a-z0-9\-]/gi,"*")+'*"');
@@ -1342,10 +1344,11 @@ async function buscarXbz(link){
   var l=await baseXbz("produtos_xbz?select=codigo_xbz,sku,nome,descricao,imagem_url,link_fornecedor&limit=30&or="+encodeURIComponent("("+fil.join(",")+")"));
   var exato=l.filter(function(p){ return normLink(p.link_fornecedor)===k.norm; })[0];
   var p=exato||l.filter(function(q){ return k.cods.indexOf(String(q.codigo_xbz).toUpperCase())>=0; })[0]; if(!p) return null;
-  var v=await baseXbz("precos_xbz?select=codigo_variante,sku,preco,disponivel,atualizado_em&order=preco.asc&limit=200&codigo_xbz=eq."+encodeURIComponent(p.codigo_xbz));
+  var v=await baseXbz("precos_xbz?select=*&order=preco.asc&limit=200&codigo_xbz=eq."+encodeURIComponent(p.codigo_xbz));
   var cor=v.filter(function(q){ return k.cods.indexOf(String(q.codigo_variante).toUpperCase())>=0; })[0], pr=cor||v.filter(function(q){ return parseFloat(q.preco)>0; })[0]||{};
-  return {name:p.nome,desc:cortarDesc(p.descricao||""),foto:p.imagem_url,duvida:!exato&&!cor&&!/^[0-9a-z\-]+$/i.test(link),
-    x:Object.assign({cod:cor?cor.codigo_variante:p.codigo_xbz,sku:(cor?cor.sku:p.sku)||"",custo:parseFloat(pr.preco)||"",estoque:"",minimo:"",data:String(pr.atualizado_em||"").slice(0,10)},listaCores(v))};
+  var um=cor||(v.length===1?v[0]:{}), rep=String(um.reposicao||"").replace(/^(\d{4})-(\d{2})-(\d{2}).*$/,"$3/$2/$1"); // estoque e reposição são por cor
+  return {name:p.nome,desc:cortarDesc(p.descricao||""),foto:um.imagem_url||p.imagem_url,duvida:!exato&&!cor&&!/^[0-9a-z\-]+$/i.test(link),
+    x:Object.assign({cod:cor?cor.codigo_variante:p.codigo_xbz,sku:(cor?cor.sku:p.sku)||"",custo:parseFloat(pr.preco)||"",estoque:vazio(um.estoque)?"":Number(um.estoque),reposicao:rep,minimo:"",data:String(pr.atualizado_em||"").slice(0,10)},listaCores(v))};
 }
 $("xbzBuscar").addEventListener("click",async function(){
   var l=$("xbzIn").value.split(/[\s,;]+/).filter(function(x,i,a){ return x.length>=4&&a.indexOf(x)===i; });
@@ -1358,7 +1361,7 @@ $("xbzBuscar").addEventListener("click",async function(){
       catch(e){ console.warn("[XBZ]",e); nao.push(l[i]); }
     }
     $("xbzIn").value=nao.join("\n");
-    addMsg((ok?ok+(ok===1?" produto adicionado. ":" produtos adicionados. "):"")+(nao.length?"Não encontrei "+nao.join(", ")+" na base salva. "+AJUDA_XBZ:"Confira o preço original: a base não é atualizada na hora."),nao.length?"err":"ok");
+    addMsg((ok?ok+(ok===1?" produto adicionado. ":" produtos adicionados. "):"")+(nao.length?"Não encontrei "+nao.join(", ")+" na base salva. "+AJUDA_XBZ:"Confira a data dos dados, ao lado de Preço: a base não é atualizada na hora."),nao.length?"err":"ok");
   }finally{ this.disabled=false; }
 });
 document.addEventListener("paste",async function(e){
@@ -1556,9 +1559,9 @@ function fx(x,k,rot,ph){ var v=x[k]; return '<label class="fx"><span>'+rot+'</sp
 function dataBR(d){ return d.split("-").reverse().join("/"); }
 function fichaHTML(x){
   return '<div class="ficha">'+
-    (x.cod&&!x.ncm?'<p class="hint">A busca por link ou código traz só código, SKU, cores e preço. Para completar a ficha, copie a página deste produto no Minha XBZ (Ctrl+A, Ctrl+C) e cole aqui (Ctrl+V).</p>':"")+
+    (x.cod&&!x.ncm?'<p class="hint">A busca por link ou código não traz medidas nem caixa master. Para completar a ficha, copie a página deste produto no Minha XBZ (Ctrl+A, Ctrl+C) e cole aqui (Ctrl+V).</p>':"")+
     '<div class="g3">'+fx(x,"cod","Código")+fx(x,"sku","SKU")+fx(x,"ncm","NCM")+"</div>"+
-    (x.cores?'<div class="fx"><span>Cores'+(x.coresData?" (base de "+dataBR(x.coresData)+")":"")+'</span><div class="cores">'+x.cores.map(function(c){ var s=c.s==="SIM"?"":c.s==="CONSULTE"?"consulte":"indisponível"; return "<i"+(s?' class="fora"':"")+">"+esc(c.n)+(s?" · "+s:"")+"</i>"; }).join("")+"</div></div>":"")+
+    (x.cores?'<div class="fx"><span>Cores'+(x.coresData?" (base de "+dataBR(x.coresData)+")":"")+'</span><div class="cores">'+x.cores.map(function(c){ var s=c.s==="SIM"?"":c.s==="CONSULTE"?"consulte":"indisponível"; return "<i"+(s?' class="fora"':"")+">"+esc(c.n)+(s?" · "+s:c.q>0?" · "+c.q.toLocaleString("pt-BR"):"")+"</i>"; }).join("")+"</div></div>":"")+
     '<div class="g4">'+fx(x,"estoque","Estoque")+fx(x,"minimo","Mínimo")+fx(x,"multiplo","Múltiplos de")+fx(x,"acresc","Abaixo do mín. (%)")+"</div>"+
     '<div class="g4">'+fx(x,"altura","Altura")+fx(x,"largura","Largura")+(x.compr?fx(x,"compr","Comprimento"):"")+fx(x,"circ","Circunferência")+fx(x,"material","Material")+"</div>"+
     '<h4>Caixa master</h4><div class="g5">'+fx(x,"cxQtd","Qtd./caixa")+fx(x,"cxPeso","Peso (kg)")+fx(x,"cxLarg","Larg. (cm)")+fx(x,"cxAlt","Alt. (cm)")+fx(x,"cxCompr","Compr. (cm)")+"</div>"+
