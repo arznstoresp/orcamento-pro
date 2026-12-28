@@ -54,6 +54,13 @@ Integrações externas são opcionais e não substituem o `localStorage`:
 - Papel `vendedor` esconde custos/margens só visualmente (CSS `body.papel-vendedor`); não é barreira de segurança.
 - Fluxo de trabalho: commit direto no `main`, mostrar o diff antes, nunca sobrescrever dados sem comparar.
 
+## Produtos: lista própria e base da XBZ
+
+- `orcpro_produtos` guarda só os produtos da pessoa. A base da XBZ fica no Supabase e é lida pelo Gerador
+  (`catalogo.html`, com cópia de 12 h em IndexedDB). As outras telas a consultam por `motorXbz()`; não importar a base para o `localStorage`.
+- `ehCopiaXbz(p)` reconhece as cópias antigas nunca editadas: somem das buscas e só são apagadas pela pessoa, em Produtos.
+- Ao apagar vários registros de uma vez, gravar os ids em `orcpro_excluidos`: o sync ignora quedas grandes na lista e os traria de volta.
+
 ## Navegação: SPA de view única, tudo no DOM
 
 Não há roteador nem re-render por template. Todas as "telas" (`view-dash`,

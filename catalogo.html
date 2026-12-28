@@ -1550,9 +1550,10 @@ function tetoOriginal(){
   var x=numBR($("fAlvo").value); if(!x) return 0;
   return Math.max(0.01,Math.floor((x*(1-(taxaPct()+(numBR(S.margem)||0))/100)-numBR($("fPers").value))*100)/100);
 }
-function buscarNaBase(){
-  var termo=palavras($("fTexto").value).split(" ").map(function(w){ return /\d/.test(w)?w:w.replace(/-/g," "); }).join(" ").split(" ").filter(Boolean).map(function(w){ return w.length>3&&!/\d/.test(w)?w.replace(/s$/,""):w; });
-  var qtd=parseInt($("fQtd").value)||0, teto=tetoOriginal(), cor=$("fCor").value, tipo=$("fTipo").value, mat=palavras($("fMat").value), min=numBR($("fMin").value), max=numBR($("fMax").value), semEst=$("fSem").checked;
+/* f: o que está nos filtros da tela, ou só {texto:…} quando a busca vem das outras telas do app */
+function buscarNaBase(f0){
+  var termo=palavras(f0.texto).split(" ").map(function(w){ return /\d/.test(w)?w:w.replace(/-/g," "); }).join(" ").split(" ").filter(Boolean).map(function(w){ return w.length>3&&!/\d/.test(w)?w.replace(/s$/,""):w; });
+  var qtd=f0.qtd||0, teto=f0.teto||0, cor=f0.cor, tipo=f0.tipo, mat=palavras(f0.mat), min=f0.min||0, max=f0.max||0, semEst=f0.semEst;
   var tipos={}, r=[];
   BASE.forEach(function(o){
     var nota=0, cores=cor?[cor]:[];
@@ -1573,12 +1574,26 @@ function buscarNaBase(){
     var maior=v.reduce(function(a,b){ return b.est>a.est?b:a; });
     r.push({o:o,ok:v,ini:exata||maior,nota:nota,est:maior.est,preco:Math.min.apply(null,v.map(function(x){ return x.preco||1e9; }))});
   });
-  var ord=$("fOrdem").value;
+  var ord=f0.ordem;
   r.sort(function(a,b){ return ord==="preco"?a.preco-b.preco:ord==="estoque"?b.est-a.est:b.nota-a.nota||b.est-a.est; });
-  var st=$("fTipo"), l=Object.keys(tipos).sort(function(a,b){ return tipos[b]-tipos[a]; }); if(tipo&&l.indexOf(tipo)<0) l.unshift(tipo);
-  st.innerHTML='<option value="">Todos</option>'+l.slice(0,60).map(function(t){ return '<option value="'+esc(t)+'"'+(t===tipo?" selected":"")+">"+esc(t.charAt(0)+t.slice(1).toLowerCase())+" ("+(tipos[t]||0)+")</option>"; }).join("");
+  r.tipos=tipos;
   return r;
 }
+/* usadas pelas outras telas do Orçamento Pro, para a base não ser copiada para lá */
+window.acharXbz=async function(texto,n){
+  await carregarBase();
+  return buscarNaBase({texto:texto,semEst:/\d{3}/.test(texto)}).slice(0,n).map(function(a){
+    return {nome:a.o.p.nome,cor:a.o.v.indexOf(a.ini),cores:a.o.v.map(function(v){ return {cod:v.q.codigo_variante,nome:nomeCor(v.suf),preco:v.preco,est:v.est,foto:v.q.imagem_url||a.o.p.imagem_url||""}; })};
+  });
+};
+window.precosXbz=async function(){
+  await carregarBase(); var m={};
+  BASE.forEach(function(o){
+    var p=o.v.filter(function(v){ return v.preco>0; }), d=p.filter(function(v){ return v.est>0; }), l=d.length?d:p;
+    m[o.p.codigo_xbz]={disponivel:d.length>0,preco:l.length?Math.min.apply(null,l.map(function(v){ return v.preco; })):0};
+  });
+  return m;
+};
 var ACHADOS=[];
 function corDe(a){ return a.o.v.filter(function(v){ return v.q.codigo_variante===ESCOLHA[a.o.p.codigo_xbz]; })[0]||a.ini; }
 function tom(suf){ var c=partesCor(suf).map(function(k){ return TONS[k]; }).filter(Boolean); return c.length>1?"linear-gradient(135deg,"+c[0]+" 50%,"+c[1]+" 50%)":c[0]||"conic-gradient(#e33,#fb0,#3a4,#28e,#a3c,#e33)"; }
@@ -1594,7 +1609,12 @@ function cartaoHTML(a,i){
     '<button class="btn '+(ja?"":"primary")+'" type="button" data-por="1"'+(ja?" disabled":"")+">"+(ja?"No pedido":"Adicionar")+"</button></article>";
 }
 function renderBusca(continua){
-  if(!BASE) return; if(!continua){ ACHADOS=buscarNaBase(); mostrar=POR_VEZ; }
+  if(!BASE) return; if(!continua){
+    ACHADOS=buscarNaBase({texto:$("fTexto").value,qtd:parseInt($("fQtd").value)||0,teto:tetoOriginal(),cor:$("fCor").value,tipo:$("fTipo").value,mat:$("fMat").value,min:numBR($("fMin").value),max:numBR($("fMax").value),semEst:$("fSem").checked,ordem:$("fOrdem").value});
+    mostrar=POR_VEZ; var tipos=ACHADOS.tipos, tipo=$("fTipo").value;
+    var st=$("fTipo"), l=Object.keys(tipos).sort(function(a,b){ return tipos[b]-tipos[a]; }); if(tipo&&l.indexOf(tipo)<0) l.unshift(tipo);
+    st.innerHTML='<option value="">Todos</option>'+l.slice(0,60).map(function(t){ return '<option value="'+esc(t)+'"'+(t===tipo?" selected":"")+">"+esc(t.charAt(0)+t.slice(1).toLowerCase())+" ("+(tipos[t]||0)+")</option>"; }).join("");
+  }
   var n=ACHADOS.length;
   $("bTotal").innerHTML="<b>"+n.toLocaleString("pt-BR")+"</b> "+(n===1?"produto encontrado":"produtos encontrados")+(BASE_DATA?'<span class="hint">, base de '+esc(dataBR(BASE_DATA))+"</span>":"");
   $("bLista").innerHTML=n?ACHADOS.slice(0,mostrar).map(cartaoHTML).join(""):'<div class="vazio">Nenhum produto com esses filtros. Tente menos palavras ou limpe os filtros.</div>';
@@ -1635,7 +1655,7 @@ $("bLista").addEventListener("click",async function(e){
 });
 
 /* ---------- produtos do Orçamento Pro ---------- */
-function produtosOrcpro(){ try{ return (JSON.parse(localStorage.getItem("orcpro_produtos")||"[]")||[]).filter(function(p){ return p&&p.nome&&p.exibirCatalogo!==false; }); }catch(e){ return []; } }
+function produtosOrcpro(){ try{ return (JSON.parse(localStorage.getItem("orcpro_produtos")||"[]")||[]).filter(function(p){ return p&&p.nome&&p.exibirCatalogo!==false&&!(app&&app.ehCopiaXbz&&app.ehCopiaXbz(p)); }); }catch(e){ return []; } }
 var marcados={};
 function renderPicker(){
   var q=$("pickBusca").value.toLowerCase(), todos=produtosOrcpro(), l=todos.filter(function(p){ return !q||(p.nome+" "+(p.cat||"")+" "+(p.sku||"")).toLowerCase().indexOf(q)>=0; });
