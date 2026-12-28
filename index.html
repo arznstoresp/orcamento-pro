@@ -3770,11 +3770,11 @@ function _xbzEstoqueDaLinha(v){
   return k?Number(v[k]):'';
 }
 function _xbzNovo(link){
-  return{link:link,cod:'',nome:'',foto:'',custo:'',estoque:'',disp:'',vars:[],vi:0,qty:1,price:'',aviso:'',rid:null,mock:Object.assign({},XBZ_MOCK_PADRAO)};
+  return{link:link,cod:'',nome:'',foto:'',custo:'',estoque:'',disp:'',data:'',vars:[],vi:0,qty:1,price:'',aviso:'',rid:null,mock:Object.assign({},XBZ_MOCK_PADRAO)};
 }
 function _xbzAplicarVariante(x){
   var v=x.vars[x.vi];if(!v)return;
-  x.custo=v.preco>0?v.preco:'';x.estoque=v.estoque;x.disp=v.disp;
+  x.custo=v.preco>0?v.preco:'';x.estoque=v.estoque;x.disp=v.disp;x.data=v.data;
 }
 async function _xbzBuscarLink(link){
   var x=_xbzNovo(link),pistas=_xbzPistas(link),falhou=false;
@@ -3790,9 +3790,11 @@ async function _xbzBuscarLink(link){
         if(m.duvida)x.aviso='Encontrei pelo código. Confira se é este produto.';
         var precos=await _xbzFetch('precos_xbz?select=*&order=preco.asc&limit=200&codigo_xbz=eq.'+encodeURIComponent(x.cod));
         x.vars=(precos||[]).map(function(v){
-          return{nome:v.sku||v.codigo_variante||'Padrão',preco:parseFloat(v.preco)||0,estoque:_xbzEstoqueDaLinha(v),disp:String(v.disponivel||'').toUpperCase()};
+          return{nome:v.codigo_variante||v.sku||'Padrão',data:String(v.atualizado_em||'').slice(0,10),preco:parseFloat(v.preco)||0,estoque:_xbzEstoqueDaLinha(v),disp:String(v.disponivel||'').toUpperCase()};
         });
-        x.vi=Math.max(0,x.vars.findIndex(function(v){return v.preco>0&&v.disp==='SIM';}));
+        // Link com a cor (ex.: 19148-AZU) já abre nela; senão, na mais barata disponível
+        x.vi=x.vars.findIndex(function(v){return v.nome.toUpperCase()!==x.cod.toUpperCase()&&pistas.codigos.indexOf(v.nome.toUpperCase())>=0;});
+        if(x.vi<0)x.vi=Math.max(0,x.vars.findIndex(function(v){return v.preco>0&&v.disp==='SIM';}));
         _xbzAplicarVariante(x);
         return x;
       }
@@ -3920,7 +3922,7 @@ function renderXbzLinks(){
           (x.cod?'Cód. '+escHtml(x.cod):'')+sit+(/^https?:\/\//i.test(x.link)?'<a href="'+escHtml(x.link)+'" target="_blank" rel="noopener" style="color:var(--brand-l)">Abrir na XBZ</a>':'')+'</div>'+
         (x.vars.length>1?'<label class="lbl">Variação</label><select style="margin-bottom:8px" data-i="'+i+'" onchange="xbzVariante(this)">'+x.vars.map(function(v,k){return'<option value="'+k+'"'+(k===x.vi?' selected':'')+'>'+escHtml(v.nome)+(v.disp&&v.disp!=='SIM'?' (indisponível)':'')+'</option>';}).join('')+'</select>':'')+
         '<div class="g2">'+
-          '<div class="xbz-custo"><label class="lbl">Preço original (R$)</label><input type="number" min="0" step="0.01" data-c="custo"'+set+' value="'+escHtml(x.custo)+'"></div>'+
+          '<div class="xbz-custo"><label class="lbl">Preço original (R$)</label><input type="number" min="0" step="0.01" data-c="custo"'+set+' value="'+escHtml(x.custo)+'">'+(x.data?'<div style="font-size:11px;color:rgba(255,255,255,.45);margin-top:3px">Preço e disponibilidade de '+fmtDt(x.data)+'</div>':'')+'</div>'+
           '<div><label class="lbl">Estoque XBZ</label><input type="number" min="0" data-c="estoque"'+set+' value="'+escHtml(x.estoque===0?'0':x.estoque)+'" placeholder="Não informado"></div>'+
           '<div><label class="lbl">Quantidade</label><input type="number" min="1" data-c="qty"'+set+' value="'+escHtml(x.qty)+'"></div>'+
           '<div><label class="lbl">Seu preço de venda (R$)</label><input type="number" min="0" step="0.01" data-c="price"'+set+' value="'+escHtml(x.price)+'" placeholder="Você define"></div>'+
@@ -4027,7 +4029,7 @@ async function aplicarXbzLinks(){
       s('desc',nome);s('qty',x.qty||1);s('price',parseFloat(x.price)>0?Number(x.price).toFixed(2):'');
       tr.querySelector('[data-f="price"]').setAttribute('data-price-auto','0');// o preço é decisão da pessoa
       tr.setAttribute('data-custo',parseFloat(x.custo)||0);
-      vincularXbz(tr,{cod:x.cod,link:x.link,foto:x.foto,custo:x.custo,estoque:x.estoque,disp:x.disp,mock:x.mock});
+      vincularXbz(tr,{cod:x.cod,link:x.link,foto:x.foto,custo:x.custo,estoque:x.estoque,disp:x.disp,data:x.data,mock:x.mock});
     });
     recalc();closeXbzLinksModal();
     _histOpOk('✅ Produtos no orçamento. Falta só conferir os preços de venda.');
