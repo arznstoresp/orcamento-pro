@@ -1990,7 +1990,7 @@ window.aoMostrarGerador=function(){ verOrcAberto(); conferirPapel(); renderTaxas
 verOrcAberto();
 $("btnOrcamento").addEventListener("click",function(){ enviarOrcamento(this,true); });
 $("btnOrcAberto").addEventListener("click",function(){ enviarOrcamento(this,false); });
-async function enviarOrcamento(bt,novo){
+function enviarOrcamento(bt,novo){
   if(!S.products.length){ setStatus("Adicione pelo menos um produto.","err"); return; }
   var ruim=S.products.filter(function(p){ return numBR(p.preco)>0&&custoUnit(p)>0&&lucroUnit(p)<0; });
   if(ruim.length&&!document.body.classList.contains("papel-vendedor")&&!confirm("Dá prejuízo neste preço: "+ruim.map(function(p){ return p.name||"produto sem nome"; }).join(", ")+". Enviar mesmo assim?")) return;
@@ -2000,11 +2000,10 @@ async function enviarOrcamento(bt,novo){
   try{
     var itens=[];
     for(var i=0;i<S.products.length;i++){
-      var p=S.products[i], foto="";
-      if(p.prev&&/^data:/.test(p.prev)){ var im=await loadImg(p.prev), cv=document.createElement("canvas"); cv.width=im.width; cv.height=im.height; cv.getContext("2d").drawImage(im,0,0); foto=scaled(cv,600,0.8).url; }
-      itens.push({ref:p.ref,nome:(p.name||"").trim()||"Produto "+(i+1),qtd:parseInt(p.qtd)||1,preco:numBR(p.preco),custo:custoUnit(p),cod:p.xbz&&p.xbz.cod||"",cat:p.cat||"",foto:foto});
+      var p=S.products[i];
+      itens.push({ref:p.ref,nome:(p.name||"").trim()||"Produto "+(i+1),qtd:parseInt(p.qtd)||1,preco:numBR(p.preco),custo:custoUnit(p),cat:p.cat||""});
     }
-    setStatus("",""); await app.receberDoGerador({novo:novo,cliente:S.client.name,cnpj:S.client.cnpj,itens:itens});
+    setStatus("",""); app.receberDoGerador({novo:novo,cliente:S.client.name,cnpj:S.client.cnpj,itens:itens});
   }catch(e){ console.error(e); setStatus("Não consegui enviar para o orçamento.","err"); }
   finally{ bt.disabled=false; }
 }
