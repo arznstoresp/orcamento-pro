@@ -1258,7 +1258,7 @@ document.addEventListener("paste",async function(e){
 });
 
 /* ---------- produtos do Orçamento Pro ---------- */
-function produtosOrcpro(){ try{ return (JSON.parse(localStorage.getItem("orcpro_produtos")||"[]")||[]).filter(function(p){ return p&&p.nome; }); }catch(e){ return []; } }
+function produtosOrcpro(){ try{ return (JSON.parse(localStorage.getItem("orcpro_produtos")||"[]")||[]).filter(function(p){ return p&&p.nome&&p.exibirCatalogo!==false; }); }catch(e){ return []; } }
 var marcados={};
 function renderPicker(){
   var q=$("pickBusca").value.toLowerCase(), todos=produtosOrcpro(), l=todos.filter(function(p){ return !q||(p.nome+" "+(p.cat||"")+" "+(p.sku||"")).toLowerCase().indexOf(q)>=0; });
