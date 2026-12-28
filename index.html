@@ -8997,6 +8997,50 @@ function deletePagamento(id){
 }
 function getTotalRHMensal(){return getPagamentosRH().reduce(function(a,p){return a+p.valor;},0);}
 
+// Custos fixos do mês e quanto as vendas já cobriram — lido pelo Gerador de Catálogo. Só lê, não grava nada.
+function resumoCustosFixos(){
+  var agora=new Date(),ano=agora.getFullYear(),mes=agora.getMonth(),linhas=[],vistos={};
+  function add(desc,valor){
+    valor=parseFloat(valor)||0;var k=normalizarTextoCusto(desc);
+    if(valor<=0||vistos[k])return;// mesmo custo lançado em duas telas conta uma vez só
+    vistos[k]=1;linhas.push({desc:desc,valor:valor});
+  }
+  var doMes=getCustosDoMes(ano,mes);
+  doMes.forEach(function(c){add(c.desc,c.valor);});
+  // custo fixo lançado só até o ano passado continua valendo na virada do ano
+  getCustos().forEach(function(c){
+    if(c.tipo!=='fixo'||!c.valoresPorMes||c.valoresPorMes[String(ano)])return;
+    var ant=c.valoresPorMes[String(ano-1)];if(!ant)return;
+    var v=ant[11]!=null?ant[11]:0;add(c.desc,v);
+  });
+  getDespesas().forEach(function(d){if(d.recorrente==='mensal'&&d.data&&d.data<=hoje())add(d.desc,d.valor);});
+  getPagamentosRH().forEach(function(p){add('Pagamento: '+(p.nome||'equipe'),p.valor);});
+  var das=parseFloat(getCfg().dasMensal)||0,temDas=linhas.some(function(l){return/\bdas\b|^mei$|(guia|imposto|boleto).*\bmei\b|simples nacional/.test(normalizarTextoCusto(l.desc));});
+  if(!temDas)add('DAS do MEI',das);
+  // vendas aprovadas sem o frete, que é repassado ao cliente
+  function chaveMes(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+  var aprov=getHist().filter(function(h){return h.status==='Aprovado'&&h.data;});
+  function soma(lista){
+    var o={venda:0,sobra:0,semCusto:0};
+    lista.forEach(function(h){
+      var v=calcHistTotal(h)-(parseFloat(h.frete)||0),c=parseFloat(h.custoCalc)||0;
+      o.venda+=v;if(c>0)o.sobra+=v-c;else o.semCusto++;
+    });
+    return o;
+  }
+  var mesAtual=soma(aprov.filter(function(h){return h.data.substring(0,7)===chaveMes(agora);}));
+  // média dos 3 últimos meses fechados, a partir do primeiro mês com venda
+  var fechados=[1,2,3].map(function(n){return chaveMes(new Date(ano,mes-n,1));});
+  var comVenda=fechados.map(function(m){return soma(aprov.filter(function(h){return h.data.substring(0,7)===m;})).venda;});
+  var n=3;while(n>0&&!(comVenda[n-1]>0))n--;
+  var media=n?comVenda.slice(0,n).reduce(function(a,v){return a+v;},0)/n:0;
+  var texto=linhas.map(function(l){return normalizarTextoCusto(l.desc);}).join(' | ');
+  var faltando=[['Sua retirada (pró-labore)',/retirada|pro.?labore|salario|pagamento:/],['Aluguel ou espaço',/aluguel|espaco|condominio|iptu/],['Energia',/energia|luz|enel|eletric/],['Internet e celular',/internet|celular|telefone|vivo|claro|tim\b/],['Contador, aplicativos e assinaturas',/contador|contab|software|aplicativo|assinatura|canva|corel|adobe|sistema/],['Combustível e entregas',/combustivel|gasolina|entrega|uber|motoboy|transporte/]]
+    .filter(function(f){return!f[1].test(texto);}).map(function(f){return f[0];});
+  return{linhas:linhas,total:linhas.reduce(function(a,l){return a+l.valor;},0),das:das,coberto:mesAtual.sobra,semCusto:mesAtual.semCusto,mediaVendas:media,mesesMedia:n,faltando:faltando,mes:MESES_NOMES_CURTO[mes].toLowerCase()+'/'+ano};
+}
+function normalizarTextoCusto(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();}
+
 // ═══════════════════════════════════════════════════
 // BREAK-EVEN E PRÓ-LABORE
 // ═══════════════════════════════════════════════════
