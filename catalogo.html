@@ -368,6 +368,7 @@ body.papel-vendedor .custo{display:none!important}
         <div><input type="range" id="margBarra" min="10" max="90" step="1" aria-label="Margem do pedido"><div class="marg-limites" aria-hidden="true"><span>10%</span><span>50%</span><span>90%</span></div></div>
         <div class="marg-atalhos" id="margAtalhos"></div>
         <p class="hint">Vale para todos os produtos. Para uma exceção, mude a margem ou o preço na linha do produto.</p>
+        <div class="linha" id="margApp" hidden><span class="hint" id="margAppTxt"></span><button class="btn small" type="button" id="margAppUsar">Usar esta no app todo</button></div>
       </div>
       <div class="bloco tabela" id="precos"></div>
       <div class="bloco" id="resumo" hidden>
@@ -1423,11 +1424,17 @@ function pistasXbz(link){
   seg.split(/[^a-z0-9]+/i).forEach(function(k){ if(/^[a-z]{0,3}\d{3,6}[a-z]{0,3}$/i.test(k)&&!/^\d+(ml|l|cm|mm|g|kg|mah|w|gb)$/i.test(k)) add(k); });
   return {norm:n,seg:seg,cods:cods};
 }
+/* a base tem os preços de custo: só é lida com o login do Orçamento Pro */
+function semLogin(){ var e=new Error("sem login"); e.semLogin=true; return e; }
+function temSessao(){ try{ return !!JSON.parse(localStorage.getItem("orcpro_auth_session")).access_token; }catch(e){ return false; } }
+var AVISO_LOGIN="Para ver os produtos da XBZ, entre no Orçamento Pro com um login que tenha acesso a eles.";
 async function baseXbz(caminho){
-  var tk=""; try{ if(app&&app._tokenSupa) tk=await app._tokenSupa(); }catch(e){} // com login, a leitura segue valendo se a base deixar de ser pública
-  async function ler(t){ var r=await fetch(SU+"/rest/v1/"+caminho,{headers:{apikey:SK,Authorization:"Bearer "+t}}); if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }
-  if(tk) try{ var l=await ler(tk); if(l.length) return l; }catch(e){} // a permissão pode ser só pública ou só com login: tenta as duas
-  return ler(SK);
+  if(!temSessao()) throw semLogin();
+  var tk=app&&app._tokenSupa?await app._tokenSupa():JSON.parse(localStorage.getItem("orcpro_auth_session")).access_token;
+  if(!tk||tk===SK) throw navigator.onLine===false?new Error("sem internet"):semLogin(); // o app devolve a chave pública quando a sessão venceu
+  var r=await fetch(SU+"/rest/v1/"+caminho,{headers:{apikey:SK,Authorization:"Bearer "+tk}});
+  if(r.status===401||r.status===403) throw semLogin();
+  if(!r.ok) throw new Error("HTTP "+r.status); return r.json();
 }
 /* dados da base no formato da ficha; um = a cor escolhida, vazio quando só se sabe o modelo */
 function fichaDaBase(p,v,um){
@@ -1443,6 +1450,7 @@ async function buscarXbz(link){
   if(k.cods.length) fil.push("codigo_xbz.in.("+k.cods.map(function(c){return '"'+c+'"';}).join(",")+")");
   if(!fil.length) return null;
   var l=await baseXbz("produtos_xbz?select=codigo_xbz,sku,nome,descricao,imagem_url,link_fornecedor&limit=30&or="+encodeURIComponent("("+fil.join(",")+")"));
+  if(!l.length&&!(await baseXbz("produtos_xbz?select=codigo_xbz&limit=1")).length) throw semLogin(); // conta sem permissão recebe lista vazia, não erro
   var exato=l.filter(function(p){ return normLink(p.link_fornecedor)===k.norm; })[0];
   var p=exato||l.filter(function(q){ return k.cods.indexOf(String(q.codigo_xbz).toUpperCase())>=0; })[0]; if(!p) return null;
   var v=await baseXbz("precos_xbz?select=*&order=preco.asc&limit=200&codigo_xbz=eq."+encodeURIComponent(p.codigo_xbz));
@@ -1466,7 +1474,7 @@ $("xbzBuscar").addEventListener("click",async function(){
   try{
     for(var i=0;i<l.length;i++){
       try{ var d=await buscarXbz(l[i]); if(d){ await entrarXbz(d); ok++; } else nao.push(l[i]); }
-      catch(e){ console.warn("[XBZ]",e); nao.push(l[i]); }
+      catch(e){ if(e.semLogin){ addMsg(AVISO_LOGIN,"err"); return; } console.warn("[XBZ]",e); nao.push(l[i]); }
     }
     $("xbzIn").value=nao.join(" ");
     addMsg((ok?ok+(ok===1?" produto adicionado. ":" produtos adicionados. "):"")+(nao.length?"Não encontrei "+nao.join(", ")+" na base salva. "+AJUDA_XBZ:"Confira a data dos dados, na ficha: a base não é atualizada na hora."),nao.length?"err":"ok");
@@ -1531,15 +1539,16 @@ function montarBase(g){
   BASE_DATA=String(g.v.reduce(function(a,v){ return v.atualizado_em>a?v.atualizado_em:a; },"")).slice(0,10);
 }
 function carregarBase(){
+  if(!temSessao()) return Promise.reject(semLogin());
   if(BASE) return Promise.resolve(); if(basePromessa) return basePromessa;
   return basePromessa=(async function(){
     var g=await guardado();
     if(!g||Date.now()-g.quando>12*36e5){
       try{
         var r=await Promise.all([tabelaInteira("produtos_xbz?select=codigo_xbz,sku,nome,descricao,imagem_url&order=codigo_xbz.asc"),tabelaInteira("precos_xbz?select=*&order=codigo_variante.asc")]);
-        if(!r[0].length||!r[1].length) throw new Error("base vazia");
+        if(!r[0].length||!r[1].length) throw semLogin(); // o banco responde vazio para quem não tem permissão
         g={quando:Date.now(),p:r[0],v:r[1]}; guardado(g);
-      }catch(e){ if(!g) throw e; console.warn("[base XBZ] usando a cópia guardada",e); }
+      }catch(e){ if(!g||e.semLogin) throw e; console.warn("[base XBZ] usando a cópia guardada",e); }
     }
     montarBase(g);
   })().finally(function(){ basePromessa=null; });
@@ -1632,14 +1641,14 @@ async function abrirBusca(texto){
   if(BASE){ renderBusca(); return; }
   $("bTotal").textContent="Carregando os produtos da XBZ…"; $("bLista").innerHTML=""; $("bMais").hidden=true; contarPedido();
   try{ await carregarBase(); renderBusca(); }
-  catch(e){ console.error("[base XBZ]",e); $("bTotal").textContent=/HTTP 40[13]/.test(e.message)?"Entre no Orçamento Pro com o seu login para ver os produtos da XBZ.":"Não consegui carregar os produtos da XBZ. Confira a internet."; $("bLista").innerHTML='<div class="vazio"><button class="btn" type="button" id="bDeNovo">Tentar de novo</button></div>'; $("bDeNovo").onclick=function(){ abrirBusca(); }; }
+  catch(e){ console.error("[base XBZ]",e); $("bTotal").textContent=e.semLogin?AVISO_LOGIN:"Não consegui carregar os produtos da XBZ. Confira a internet."; $("bLista").innerHTML='<div class="vazio"><button class="btn" type="button" id="bDeNovo">Tentar de novo</button></div>'; $("bDeNovo").onclick=function(){ abrirBusca(); }; }
 }
 $("fCor").innerHTML='<option value="">Todas</option>'+FAMILIAS.map(function(f){ return "<option>"+f.nome+"</option>"; }).join("");
 $("fMat").innerHTML='<option value="">Todos</option>'+MATERIAIS.map(function(m){ return "<option>"+m+"</option>"; }).join("");
 /* algumas fotos da base não existem mais no site da XBZ */
 $("bLista").addEventListener("error",function(e){ if(e.target.tagName==="IMG") e.target.parentNode.textContent="Sem foto desta cor"; },true);
 var esperaB; $("filtros").addEventListener("input",function(e){
-  if(e.target.id==="fMargem"){ S.margem=e.target.value.trim()===""?"":Math.min(90,numBR(e.target.value)); TAXAS.margem=S.margem; guardarTaxas(); }
+  if(e.target.id==="fMargem"){ S.margem=e.target.value.trim()===""?"":Math.min(90,numBR(e.target.value)); mostrarMargem(); recalcular(); }
   ESCOLHA={}; clearTimeout(esperaB); esperaB=setTimeout(function(){ renderBusca(); },e.target.tagName==="SELECT"||e.target.type==="checkbox"?0:180);
 });
 $("filtros").addEventListener("submit",function(e){ e.preventDefault(); clearTimeout(esperaB); renderBusca(); if(document.activeElement) document.activeElement.blur(); });
@@ -1694,13 +1703,16 @@ function custoUnit(p){ return Math.round(((numBR(p.xbz&&p.xbz.custo)||0)*(abaixo
    A margem é o que sobra da venda depois do custo, do imposto e do cartão.
    S.margem vale para o pedido todo. p.exc marca a exceção: "marg" (margem própria) ou "preco" (preço digitado). */
 var MARG_ATALHOS=[15,20,25,30,35,45,50], MARG_MIN=10, MARG_MAX=90;
-var TAXAS={imposto:"",cartao:"",minima:"",margem:""};
+var TAXAS={imposto:"",cartao:"",minima:""};
 (function(){
   try{ var g=JSON.parse(localStorage.getItem("arzn-taxas-v1")||"null"); if(g){ Object.assign(TAXAS,g); return; } }catch(e){}
   try{ var i=parseFloat(JSON.parse(localStorage.getItem("orcpro_ct_config")||"{}").impostoPct); if(i>0) TAXAS.imposto=String(i).replace(".",","); }catch(e){} // já informado na Precificação
 })();
 function guardarTaxas(){ try{ localStorage.setItem("arzn-taxas-v1",JSON.stringify(TAXAS)); }catch(e){} }
-S.margem=vazio(TAXAS.margem)?"":Number(TAXAS.margem); // começa com a última margem usada
+/* a margem do app fica no Orçamento Pro (Personalização, aba Margem). O pedido começa com ela e pode ter outra, só dele */
+function margemDoApp(){ return app&&app.getMargem?app.getMargem():""; }
+var MARGEM_APP=margemDoApp(); S.margem=MARGEM_APP;
+function conferirMargemApp(){ var m=margemDoApp(); if(m===MARGEM_APP) return mostrarMargem(); if(S.margem===MARGEM_APP) S.margem=m; MARGEM_APP=m; mostrarMargem(); recalcular(); }
 function pct(n){ return String(Math.round(n*10)/10).replace(".",",")+"%"; }
 function taxaPct(){ return Math.min(90,numBR(TAXAS.imposto)+numBR(TAXAS.cartao)); }
 function lucroUnit(p){ return numBR(p.preco)*(1-taxaPct()/100)-custoUnit(p); }
@@ -1782,12 +1794,14 @@ function mostrarMargem(origem){
   if(n!==origem) n.value=m===""?"":String(m).replace(".",",");
   if(b!==origem) b.value=m||MARG_MIN; b.setAttribute("aria-valuetext",m===""?"não definida":pct(m));
   document.querySelectorAll("#margAtalhos input").forEach(function(c){ c.checked=Number(c.value)===m; });
+  var outra=MARGEM_APP!==""&&m!==""&&m!==MARGEM_APP; $("margApp").hidden=!outra; $("margAppTxt").textContent=outra?"Só neste pedido. A margem do app é "+pct(MARGEM_APP)+".":"";
 }
 $("margAtalhos").innerHTML=MARG_ATALHOS.map(function(n){ return '<label><input type="checkbox" value="'+n+'">'+n+"%</label>"; }).join("");
 $("margem").addEventListener("input",function(e){
   var t=e.target; S.margem=t.type==="checkbox"?(t.checked?Number(t.value):""):t.value.trim()===""?"":numBR(t.value);
-  TAXAS.margem=S.margem; guardarTaxas(); mostrarMargem(t); recalcular();
+  mostrarMargem(t); recalcular();
 });
+$("margAppUsar").addEventListener("click",function(){ app.setMargem(S.margem); conferirMargemApp(); });
 $("precos").addEventListener("input",function(e){
   var t=e.target, d=t.dataset, l=t.closest(".lin"), p=l&&byId(l.dataset.id), v=t.value.trim(); if(!p) return;
   if(d.x){ p.xbz=p.xbz||{cod:"",custo:"",estoque:"",minimo:"",data:""}; p.xbz.custo=v===""?"":numBR(v); }
@@ -2285,7 +2299,7 @@ $("btnExportPdf").addEventListener("click",exportPDF);
 $("btnReset").addEventListener("click",function(){
   if(!S.products.length&&!S.client.name&&!S.client.cnpj&&!S.client.logo) return;
   if(!window.confirm("Limpar cliente, logo e produtos? Os textos e o visual são mantidos.")) return;
-  S.products=[]; S.frete=""; S.client={name:"",cnpj:"",logo:""}; logoBruto=""; preencherCampos(); renderList(); schedule(); addMsg("");
+  S.products=[]; S.frete=""; S.margem=MARGEM_APP; mostrarMargem(); S.client={name:"",cnpj:"",logo:""}; logoBruto=""; preencherCampos(); renderList(); schedule(); addMsg("");
 });
 
 /* ---------- enviar para o orçamento (quando aberto dentro do Orçamento Pro) ---------- */
@@ -2300,7 +2314,7 @@ function verOrcAberto(){
   var ja=S.products.some(function(p){ return a.refs.indexOf(p.ref)>=0; });
   $("btnOrcAberto").textContent=(ja?"Atualizar ":"Adicionar ao ")+(a.num?"#"+a.num:"orçamento aberto");
 }
-window.aoMostrarGerador=function(){ verOrcAberto(); conferirPapel(); renderTaxas(); renderResumo(); };
+window.aoMostrarGerador=function(){ conferirMargemApp(); verOrcAberto(); conferirPapel(); renderTaxas(); renderResumo(); };
 verOrcAberto();
 $("btnOrcAberto").addEventListener("click",function(){ enviarOrcamento(this,false); });
 function enviarOrcamento(bt,novo){

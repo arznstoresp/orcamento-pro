@@ -1064,12 +1064,12 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
     <!-- CALCULADORA DE TECIDOS (DTF) -->
     <!-- PERSONALIZAÇÃO (tabela Global + simulador de preço) -->
     <div id="view-pers" style="display:none;min-height:100%">
-      <div class="info-box">🎨 Escolha o produto, a personalização da Global e a quantidade. O preço final sai nos seus 3 níveis de margem e pode ir direto para o orçamento.</div>
+      <div class="info-box">🎨 Escolha o produto, a personalização da Global e a quantidade. O preço final sai com a sua margem e pode ir direto para o orçamento.</div>
       <div class="pe-tabs" style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
         <button class="btn btn-brand btn-sm" id="pe-tb-sim" onclick="peAba('sim')">Simulador</button>
         <button class="btn btn-out btn-sm" id="pe-tb-pad" onclick="peAba('pad')">Valores padrão</button>
         <button class="btn btn-out btn-sm" id="pe-tb-ref" onclick="peAba('ref')">Tabela Global completa</button>
-        <button class="btn btn-out btn-sm" id="pe-tb-cfg" onclick="peAba('cfg')">Margens</button>
+        <button class="btn btn-out btn-sm" id="pe-tb-cfg" onclick="peAba('cfg')">Margem</button>
       </div>
       <div id="pe-sim">
         <div class="g2" style="align-items:start">
@@ -1084,7 +1084,7 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
               </div>
               <div class="g2" style="margin-top:8px">
                 <div><label class="lbl" for="pe-extra">Custos extras por peça (frete, embalagem)</label><input id="pe-extra" type="number" step="0.01" min="0" value="0" oninput="peCalc()"></div>
-                <div><label class="lbl" for="pe-manual">Preço manual por peça (opcional)</label><input id="pe-manual" type="number" step="0.01" min="0" placeholder="vazio = usa os níveis" oninput="peCalc()"></div>
+                <div><label class="lbl" for="pe-manual">Preço manual por peça (opcional)</label><input id="pe-manual" type="number" step="0.01" min="0" placeholder="vazio = usa a margem" oninput="peCalc()"></div>
               </div>
             </div>
             <div class="card"><div class="card-title">2 · Personalização</div>
@@ -3361,6 +3361,7 @@ function motorXbz(){
     f.loading='eager';
   });
 }
+function _erroXbz(e){return e&&e.semLogin?'Para ver os produtos da XBZ, saia e entre de novo com um login que tenha acesso a eles.':'Não consegui ler a base da XBZ. Confira a internet e tente de novo.';}
 // Produto que só repete a base da XBZ: nunca foi editado, sem estoque próprio nem preço personalizado.
 // (Editados antes desta versão perderam a marca _origem ao salvar, por isso também ficam de fora.)
 function ehCopiaXbz(p){
@@ -3379,18 +3380,18 @@ async function atualizarPrecosXbz(){
       if(!p._xbzCodigo)return;
       var b=base[p._xbzCodigo];if(!b){fora++;p._xbzStatus='fora';return;}
       p._xbzStatus=b.disponivel?'disponivel':'sob_consulta';
-      if(b.preco>0&&!p._precoEditado&&p.custo!==b.preco){aplicarCustoXbz(p,b.preco);n++;}
+      if(b.preco>0&&!p._precoEditado&&(p.custo!==b.preco||p.varejo!==precoPorMargem(b.preco))){aplicarCustoXbz(p,b.preco);n++;}
       _normalizarProdXbz(p);
     });
     saveProdutos(prods);renderCat();
     _catOpOk('✅ '+n+' preço(s) atualizado(s).'+(fora?' '+fora+' produto(s) não estão mais na lista da XBZ.':''));
-  }catch(e){console.error('[XBZ]',e);_catOpErro('Não consegui ler a base da XBZ. Confira a internet e tente de novo.');}
+  }catch(e){console.error('[XBZ]',e);_catOpErro(_erroXbz(e));}
   btn.disabled=false;btn.textContent=txt;
 }
 
 // Lista as cópias da XBZ para a pessoa conferir; só sai o que ela deixar marcado
 async function abrirCopiasXbz(){
-  var base;try{base=await (await motorXbz()).precosXbz();}catch(e){_catOpErro('Não consegui ler a base da XBZ para conferir. Confira a internet e tente de novo.');return;}
+  var base;try{base=await (await motorXbz()).precosXbz();}catch(e){_catOpErro(_erroXbz(e));return;}
   var usados={};
   getHist().concat(getOS(),getTemplates()).forEach(function(h){var v={};(h.items||h.itens||[]).forEach(function(i){v[String(i.desc||'').split(' — ')[0]]=1;});Object.keys(v).forEach(function(k){usados[k]=(usados[k]||0)+1;});});
   var movs={};getMovEstoque().forEach(function(m){movs[m.produtoId]=1;});
@@ -3986,10 +3987,10 @@ function renderPicker(){
       var l=await (await motorXbz()).acharXbz(texto,30);if(vez!==_pickVez)return;
       _pickXbz=l;
       x.innerHTML=l.length?_pickTitulo('Na XBZ')+l.map(function(p,i){return'<div id="px'+i+'">'+_pickXbzHTML(i,p.cor)+'</div>';}).join(''):_pickTitulo('Nada encontrado na XBZ.');
-    }catch(e){if(vez===_pickVez){_pickXbz=[];x.innerHTML=_pickTitulo('Não consegui ler a base da XBZ. Confira a internet.');}}
+    }catch(e){if(vez===_pickVez){_pickXbz=[];x.innerHTML=_pickTitulo(_erroXbz(e));}}
   },250);
 }
-function _precoXbz(custo){return custo>0?+precosPorCusto(custo)[_pickTipo()].toFixed(2):0;}
+function _precoXbz(custo){return custo>0?+precoPorMargem(custo).toFixed(2):0;}
 function _pickXbzHTML(i,c){
   var p=_pickXbz[i],v=p.cores[c];
   return _pickLinha(v.foto,escHtml(p.nome),escHtml(v.cod)+' · '+(v.est>0?v.est.toLocaleString('pt-BR')+' em estoque':'<span style="color:#c62828">sem estoque</span>')+
@@ -5856,12 +5857,11 @@ function calcularRateioDasMEI(){
   return r;
 }
 
-// Margens compartilhadas com a tela Personalização (um só lugar para mudar)
+// Volta para a margem do app, quando a calculadora está com outra
 function renderBotoesMargem(){
   var el=ge('ct-margem-btns');if(!el)return;
-  var c=getPersCfg(),k=c.niveis.map(function(n){return n.n+':'+n.m;}).join('|');
-  if(el.getAttribute('data-k')===k)return;el.setAttribute('data-k',k);
-  el.innerHTML=c.niveis.map(function(n){return'<button type="button" class="btn btn-out btn-sm" onclick="setMargemTecidos('+n.m+')">'+escHtml(n.n)+' '+n.m+'%</button>';}).join('');
+  var m=getMargem();
+  el.innerHTML='<button type="button" class="btn btn-out btn-sm" onclick="setMargemTecidos('+m+')">Usar a minha margem: '+String(m).replace('.',',')+'%</button>';
 }
 // Personalização da Global dentro da Precificação
 function pgIniciar(){
@@ -6571,7 +6571,7 @@ function limparTecidos(){
   setVal('ct-cliente','');setVal('ct-obs','');
   var cfg=getConfigTecidos();
   var tipo=cfg.tipoProduto||'tecidos';
-  setVal('ct-margem',cfg.margem||'45');
+  setVal('ct-margem',getMargem());
   setVal('ct-valor-hora',cfg.valorHora||'0');
   setVal('ct-tempo-arte','0');setVal('ct-tempo-impressao','0');setVal('ct-tempo-prensagem','0');
   setVal('ct-tempo-acabamento','0');setVal('ct-tempo-embalagem','0');
@@ -11138,9 +11138,13 @@ function getPersCfg(){try{var c=JSON.parse(localStorage.getItem('orcpro_pers_cfg
 // Produção própria: custo por peça de personalizar em casa, por processo, e até quantas peças vale produzir em casa
 function getPersPropria(){var c=getPersCfg(),pp=c.propria||{};return{limite:parseInt(pp.limite)>0?parseInt(pp.limite):50,custos:pp.custos||{}};}
 function savePersCfg(c){return gravarSeguro('orcpro_pers_cfg',JSON.stringify(c),'margens de personalização');}
-// preço de venda a partir do custo e da margem sobre a venda (preço = custo / (1 - margem))
-function precoPorMargem(custo,m){m=Math.min(95,Math.max(0,parseFloat(m)||0))/100;return custo/(1-m);}
-function precosPorCusto(custo){var c=getPersCfg();return{varejo:precoPorMargem(custo,c.niveis[0].m),atacado:precoPorMargem(custo,c.niveis[1].m),revenda:precoPorMargem(custo,c.niveis[2].m)};}
+// A margem do app é uma só: orçamento, venda, Personalização, Precificação e Gerador partem dela.
+// Fica no primeiro nível de orcpro_pers_cfg, que já sincroniza entre aparelhos.
+function getMargem(){return Math.min(95,Math.max(0,parseFloat(getPersCfg().niveis[0].m)||0));}
+function setMargem(m){var c=getPersCfg();c.niveis[0].m=Math.min(95,Math.max(0,parseFloat(m)||0));return savePersCfg(c);}
+// preço de venda = custo ÷ (1 − margem − imposto e cartão), arredondado para cima no centavo: a mesma conta do Gerador
+function taxasVenda(){try{var t=JSON.parse(localStorage.getItem('arzn-taxas-v1')||'{}')||{},n=function(v){return parseFloat(String(v||'').replace(',','.'))||0;};return Math.min(90,n(t.imposto)+n(t.cartao));}catch(e){return 0;}}
+function precoPorMargem(custo){var t=taxasVenda();return Math.ceil(custo/(1-Math.min(95,getMargem()+t)/100)*100-1e-6)/100;}
 var _peT=null;
 function peT(){if(!_peT)_peT=getPersTab();return _peT;}
 function peProc(){return peT().processos.find(function(p){return p.id===ge('pe-proc').value;});}
@@ -11224,10 +11228,10 @@ function peCalc(){
   var p=peProc(),g=peGrpAtual();if(!p||!g||!ge('pe-res'))return;
   var q=Math.max(1,Math.floor(peNum('pe-qtd',1))),cp=peNum('pe-custo',0),ex=peNum('pe-extra',0);
   var pp=getPersPropria(),modo=ge('pe-modo')?ge('pe-modo').value:'auto',cp2=parseFloat(pp.custos[p.id])||0,usaP=false,avisoP='';
-  if(modo==='propria'||(modo==='auto'&&q<pp.limite)){if(cp2>0)usaP=true;else avisoP='Você ainda não informou o seu custo de produção própria para '+p.nome+' (aba Margens). Usando a tabela da Global.';}
+  if(modo==='propria'||(modo==='auto'&&q<pp.limite)){if(cp2>0)usaP=true;else avisoP='Você ainda não informou o seu custo de produção própria para '+p.nome+' (aba Margem). Usando a tabela da Global.';}
   var r=usaP?{un:cp2,tot:cp2*q,faixa:'produção própria',det:fmt(cp2)+' por peça (seu custo, sem faturamento mínimo)',fl:[]}:persCusto(p,g,q);
   if(avisoP)r.fl.push(['warn',avisoP]);
-  var cu=cp+r.un+ex,cfg=getPersCfg(),nome=ge('pe-prod').value||'Produto';
+  var cu=cp+r.un+ex,nome=ge('pe-prod').value||'Produto';
   var h='<div class="card-title">Resultado</div><div style="font-size:13px;color:var(--dark-text3);margin-bottom:10px"><strong style="color:var(--dark-text)">'+escHtml(nome)+'</strong> · '+q+' peças · '+escHtml(p.nome)+' · '+escHtml(g.nome)+'</div>';
   h+='<table style="width:100%;font-size:13px;border-collapse:collapse"><tbody>'+
     '<tr><td>Produto ('+fmt(cp)+' x '+q+')</td><td style="text-align:right">'+fmt(cp*q)+'</td></tr>'+
@@ -11235,12 +11239,12 @@ function peCalc(){
     (ex?'<tr><td>Custos extras ('+fmt(ex)+' x '+q+')</td><td style="text-align:right">'+fmt(ex*q)+'</td></tr>':'')+
     '<tr style="font-weight:700;border-top:1px solid var(--dark-border)"><td>Custo total</td><td style="text-align:right">'+fmt(cu*q)+'</td></tr>'+
     '<tr><td>Custo por peça</td><td style="text-align:right">'+fmt(cu)+'</td></tr></tbody></table>';
-  var linhas=cfg.niveis.map(function(n,i){return{nome:n.n,m:n.m,pu:precoPorMargem(cu,n.m)};});
+  var linhas=[{nome:'Minha margem',m:getMargem(),pu:precoPorMargem(cu)}],tx=taxasVenda();
   var man=peNum('pe-manual',0);
-  if(man>0)linhas.push({nome:'Manual',m:(1-cu/man)*100,pu:man,manual:true});
+  if(man>0)linhas.push({nome:'Manual',m:(1-cu/man)*100-tx,pu:man,manual:true});
   _peUlt={linhas:linhas,cu:cu,q:q,nome:nome,p:p,g:g};
   h+='<div style="overflow-x:auto;margin-top:12px"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="color:var(--dark-text3);font-size:11px;text-transform:uppercase"><th style="text-align:left;padding:6px">Nível</th><th style="text-align:right;padding:6px">Margem</th><th style="text-align:right;padding:6px">Preço un.</th><th style="text-align:right;padding:6px">Total</th><th style="text-align:right;padding:6px">Lucro</th><th></th></tr></thead><tbody>';
-  linhas.forEach(function(l,i){h+='<tr style="border-top:1px solid var(--dark-border)"><td style="padding:6px;font-weight:600">'+escHtml(l.nome)+'</td><td style="padding:6px;text-align:right">'+l.m.toFixed(1).replace('.',',')+'%</td><td style="padding:6px;text-align:right;font-weight:700;color:var(--brand)">'+fmt(l.pu)+'</td><td style="padding:6px;text-align:right">'+fmt(l.pu*q)+'</td><td style="padding:6px;text-align:right;color:var(--green)">'+fmt((l.pu-cu)*q)+'</td><td style="padding:6px;text-align:right"><button class="btn btn-brand btn-sm" onclick="peAdicionarOrc('+i+')">➕ Orçamento</button> <button class="btn btn-out btn-sm" onclick="peSalvarCatalogo('+i+')" title="Grava este preço no produto para o gerador de catálogo">📒 Catálogo</button></td></tr>';});
+  linhas.forEach(function(l,i){h+='<tr style="border-top:1px solid var(--dark-border)"><td style="padding:6px;font-weight:600">'+escHtml(l.nome)+'</td><td style="padding:6px;text-align:right">'+l.m.toFixed(1).replace('.',',')+'%</td><td style="padding:6px;text-align:right;font-weight:700;color:var(--brand)">'+fmt(l.pu)+'</td><td style="padding:6px;text-align:right">'+fmt(l.pu*q)+'</td><td style="padding:6px;text-align:right;color:var(--green)">'+fmt((l.pu*(1-tx/100)-cu)*q)+'</td><td style="padding:6px;text-align:right"><button class="btn btn-brand btn-sm" onclick="peAdicionarOrc('+i+')">➕ Orçamento</button> <button class="btn btn-out btn-sm" onclick="peSalvarCatalogo('+i+')" title="Grava este preço no produto para o gerador de catálogo">📒 Catálogo</button></td></tr>';});
   h+='</tbody></table></div>';
   r.fl.forEach(function(f){h+='<div class="'+(f[0]==='warn'?'warn-box':'info-box')+'" style="margin-top:10px">'+f[1]+'</div>';});
   if(p.amostra&&!usaP)h+='<div class="info-box" style="margin-top:10px"><strong>Amostra física:</strong> '+escHtml(p.amostra)+'</div>';
@@ -11305,27 +11309,26 @@ function peRenderRef(){
   ge('pe-ref').innerHTML=h;
 }
 function peRenderCfg(){
-  var c=getPersCfg();
-  var h='<div class="card"><div class="card-title">Níveis de margem</div><p style="font-size:12px;color:var(--dark-text3);margin:0 0 10px">Margem sobre o preço de venda: preço = custo ÷ (1 − margem). Valem para o simulador e para o preço dos produtos importados da XBZ (Varejo, Atacado e Revenda).</p>';
-  c.niveis.forEach(function(n,i){h+='<div class="g2" style="margin-bottom:8px"><div><label class="lbl" for="pe-nn'+i+'">Nome do nível '+(i+1)+'</label><input id="pe-nn'+i+'" value="'+escHtml(n.n)+'"></div><div><label class="lbl" for="pe-nm'+i+'">Margem (%)</label><input id="pe-nm'+i+'" type="number" min="0" max="95" step="0.5" value="'+n.m+'"></div></div>';});
+  var h='<div class="card"><div class="card-title">Minha margem</div><p style="font-size:12px;color:var(--dark-text3);margin:0 0 10px">Quanto do preço de venda fica como lucro. Vale para o app todo: orçamento, venda, Personalização, Precificação e Gerador de Catálogo. Os preços que você digitou nos seus produtos não mudam.</p>'+
+    '<div style="margin-bottom:8px;max-width:220px"><label class="lbl" for="pe-margem">Margem (%)</label><input id="pe-margem" type="number" min="0" max="95" step="0.5" value="'+getMargem()+'"></div>';
   var pp=getPersPropria();
   h+='<div class="card-title" style="margin-top:16px">Produção própria</div><p style="font-size:12px;color:var(--dark-text3);margin:0 0 10px">Quanto custa para VOCÊ personalizar uma peça em casa (tinta, papel, energia, desgaste, tempo), por processo. Quando a quantidade for menor que o limite, o simulador usa este custo no lugar da tabela da Global, e o faturamento mínimo da Global não conta.</p>'+
     '<div style="margin-bottom:10px"><label class="lbl" for="pe-pp-lim">Produzo em casa até (peças)</label><input id="pe-pp-lim" type="number" min="1" step="1" value="'+pp.limite+'"></div>'+
     peT().processos.map(function(pr){return'<div class="g2" style="margin-bottom:6px;align-items:end"><div style="font-size:13px;padding-bottom:10px">'+escHtml(pr.nome)+'</div><div><label class="lbl" for="pe-pp-'+pr.id+'">Meu custo por peça (R$)</label><input id="pe-pp-'+pr.id+'" type="number" min="0" step="0.01" value="'+(parseFloat(pp.custos[pr.id])||'')+'" placeholder="0,00 = usar Global"></div></div>';}).join('')+'<div style="height:8px"></div>';
-  h+='<button class="btn btn-brand" onclick="peSalvarCfg()">💾 Salvar margens</button> <span id="pe-cfg-msg" style="font-size:12px;color:var(--dark-text3)"></span></div>';
+  h+='<button class="btn btn-brand" onclick="peSalvarCfg()">💾 Salvar</button> <span id="pe-cfg-msg" style="font-size:12px;color:var(--dark-text3)"></span></div>';
   ge('pe-cfg').innerHTML=h;
 }
 function peSalvarCfg(){
-  var c=getPersCfg();c.niveis=[0,1,2].map(function(i){return{n:val('pe-nn'+i).trim()||c.niveis[i].n,m:Math.min(95,Math.max(0,parseFloat(val('pe-nm'+i))||0))};});
+  setMargem(val('pe-margem'));var c=getPersCfg();
   c.propria={limite:Math.max(1,parseInt(val('pe-pp-lim'))||50),custos:{}};
   peT().processos.forEach(function(pr){var v=parseFloat(val('pe-pp-'+pr.id))||0;if(v>0)c.propria.custos[pr.id]=v;});
-  savePersCfg(c);ge('pe-cfg-msg').textContent='Salvo. Valem para os produtos da XBZ e para o simulador.';
+  savePersCfg(c);ge('pe-cfg-msg').textContent='Salvo. A margem já vale no app todo.';
 }
 // Importação da XBZ: o valor do fornecedor é o CUSTO; o preço de venda sai das margens
 function aplicarCustoXbz(prod,custo){
   if(!(custo>0))return;
-  var pr=precosPorCusto(custo);
-  prod.custo=custo;prod.varejo=+pr.varejo.toFixed(2);prod.atacado=+pr.atacado.toFixed(2);prod.revenda=+pr.revenda.toFixed(2);
+  var pr=+precoPorMargem(custo).toFixed(2);
+  prod.custo=custo;prod.varejo=prod.atacado=pr;delete prod.revenda;
   prod.precoVarejo=prod.varejo.toFixed(2);
 }
 function migrarPrecosXbzUmaVez(){
@@ -12527,6 +12530,7 @@ function aplicarProtecaoAutofill(){
     ge('modal-logout').className='modal-overlay';
     saveSession(null);
     localStorage.removeItem('orcpro_chave_nuvem');localStorage.removeItem('orcpro_papel');
+    try{indexedDB.deleteDatabase('arzn-base-xbz');}catch(e){}// preços da XBZ não ficam no aparelho sem login
     location.reload();
   };
 
