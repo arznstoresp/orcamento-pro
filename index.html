@@ -1487,7 +1487,7 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
         </div>
         <div class="mt">
           <label class="lbl">Valor mensal do DAS-MEI (R$) <span class="lbl-hint">— usado no rateio opcional da Calculadora de Precificação</span></label>
-          <input type="number" id="cfg-aliquota-das" oninput="autoSave()" placeholder="Ex: 76.90" min="0" step="0.01" style="max-width:140px">
+          <input type="number" id="cfg-aliquota-das" oninput="autoSave()" placeholder="Ex: 82.05" min="0" step="0.01" style="max-width:140px">
           <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:4px">Informe o valor fixo que você paga todo mês no DAS-MEI (consulte o boleto gerado no Portal do Empreendedor).</div>
         </div>
         <div class="mt">
@@ -2261,6 +2261,22 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-custo-venda">
+  <div class="modal" style="width:400px">
+    <div class="modal-title">Custo da venda</div>
+    <input type="hidden" id="custo-venda-id">
+    <p id="custo-venda-info" style="font-size:13px;line-height:1.5;margin:6px 0 12px"></p>
+    <label class="lbl">Quanto você gastou nesta venda (R$)</label>
+    <input type="number" id="custo-venda-valor" min="0" step="0.01" placeholder="0,00" oninput="atualizarLucroCustoVenda()">
+    <div style="font-size:12px;color:rgba(255,255,255,.55);margin-top:6px;line-height:1.5">Some produtos e personalização do pedido inteiro. Não inclua o frete pago pelo cliente.</div>
+    <div id="custo-venda-lucro" style="font-size:13px;font-weight:600;margin-top:8px;min-height:20px"></div>
+    <div class="modal-footer">
+      <button class="btn btn-out" onclick="closeCustoVendaModal()">Cancelar</button>
+      <button class="btn btn-brand" onclick="salvarCustoVenda()">Salvar custo</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-tpl">
   <div class="modal">
     <div class="modal-title">⭐ Salvar como Template</div>
@@ -2687,7 +2703,7 @@ function saveConfig(){
     termos:val('cfg-termos'),banco:val('cfg-banco'),prefixo:val('cfg-prefixo'),
     slogan:val('cfg-slogan'),meta:parseFloat(val('cfg-meta'))||0,categorias:val('cfg-categorias'),
     prolaborePct:parseFloat(val('cfg-prolabore-pct'))||25,
-    dasMensal:parseFloat(val('cfg-aliquota-das'))||76.90,
+    dasMensal:parseFloat(val('cfg-aliquota-das'))||82.05,
     googleClientId:val('cfg-google-client-id')||'',
     googleAutoSync:ge('cfg-google-auto-sync')&&ge('cfg-google-auto-sync').checked,
     // automações
@@ -2716,7 +2732,7 @@ function fillConfigForm(){
   setVal('cfg-termos',c.termos);setVal('cfg-banco',c.banco);setVal('cfg-prefixo',c.prefixo);
   setVal('cfg-slogan',c.slogan);setVal('cfg-meta',c.meta||'');setVal('cfg-categorias',c.categorias||'');
   setVal('cfg-prolabore-pct',c.prolaborePct||25);
-  setVal('cfg-aliquota-das',c.dasMensal!=null?c.dasMensal:76.90);
+  setVal('cfg-aliquota-das',c.dasMensal!=null?c.dasMensal:82.05);
   setVal('cfg-google-client-id',c.googleClientId||'');
   if(ge('cfg-google-auto-sync'))ge('cfg-google-auto-sync').checked=!!c.googleAutoSync;
   // automações
@@ -4859,6 +4875,7 @@ function renderHistComDados(f,isFilter,filterLabel){
     var total=calcHistTotal(h);
     var mg=h.margemCalc;
     var mgHtml=mg!=null?'<span style="font-size:11px;font-weight:600;color:'+(mg>30?'var(--green)':mg>15?'var(--yellow)':'var(--red)')+'">'+fmtPct(mg)+'</span>':'<span style="color:rgba(255,255,255,.5)">—</span>';
+    if(h.status==='Aprovado'&&!(parseFloat(h.custoCalc)>0))mgHtml='<button class="btn btn-out btn-sm" onclick="openCustoVendaModal(\''+h.id+'\')" title="Esta venda está sem custo, por isso o lucro não aparece">Informar custo</button>';
     var selHtml='<select style="font-size:11px;padding:3px 5px;border-radius:5px;max-width:130px" onchange="updateHistStatus(\''+h.id+'\',this.value)">';
     ['Aguardando aprovação','Aprovado','Recusado','Em revisão','Expirado'].forEach(function(s){selHtml+='<option value="'+s+'"'+(s===h.status?' selected':'')+'>'+s+'</option>';});
     selHtml+='</select>';
@@ -4885,6 +4902,35 @@ function renderHistComDados(f,isFilter,filterLabel){
       '</td>'+
     '</tr>';
   }).join('');
+}
+// Custo de venda aprovada que ficou sem custo: informa o total sem reabrir o orçamento
+function vendaSemFrete(h){return calcHistTotal(h)-(parseFloat(h.frete)||0);}
+function openCustoVendaModal(id){
+  var h=getHist().find(function(x){return x.id===id;});if(!h)return;
+  ge('custo-venda-id').value=id;setVal('custo-venda-valor','');
+  ge('custo-venda-info').innerHTML='Venda <strong>#'+escHtml(h.num||'')+'</strong>'+(h.cliente&&h.cliente.nome?' de <strong>'+escHtml(h.cliente.nome)+'</strong>':'')+', '+fmt(vendaSemFrete(h))+' sem frete:<br>'+
+    (h.items||[]).map(function(it){return escHtml((it.qty||1)+' × '+(it.desc||'item'));}).join('<br>');
+  atualizarLucroCustoVenda();
+  ge('modal-custo-venda').className='modal-overlay open';ge('custo-venda-valor').focus();
+}
+function closeCustoVendaModal(){ge('modal-custo-venda').className='modal-overlay';}
+function atualizarLucroCustoVenda(){
+  var h=getHist().find(function(x){return x.id===val('custo-venda-id');}),c=parseFloat(val('custo-venda-valor'))||0,el=ge('custo-venda-lucro');
+  if(!h||!(c>0)){el.textContent='';return;}
+  var l=vendaSemFrete(h)-c;
+  el.style.color=l>=0?'var(--green)':'var(--red)';el.textContent=(l>=0?'Sobraram ':'Prejuízo de ')+fmt(Math.abs(l))+' nesta venda.';
+}
+function salvarCustoVenda(){
+  var custo=parseFloat(val('custo-venda-valor'))||0,hist=getHist(),h=hist.find(function(x){return x.id===val('custo-venda-id');});
+  if(!h)return;
+  if(!(custo>0)){var el=ge('custo-venda-lucro');el.style.color='var(--yellow)';el.textContent='Informe um valor maior que zero.';return;}
+  h.custoCalc=custo;
+  var total=calcHistTotal(h);h.margemCalc=total>0?(total-custo)/total*100:null;
+  // divide entre os itens pelo valor de cada um, para o custo não se perder se o orçamento for editado
+  var itens=h.items||[],soma=itens.reduce(function(a,it){return a+calcItemSub(it);},0);
+  itens.forEach(function(it){it.custo=soma>0?custo*calcItemSub(it)/soma:custo/itens.length;});
+  if(!saveHist(hist)){_histOpErro('Erro ao salvar.');return;}
+  closeCustoVendaModal();renderHist();_histOpOk('✅ Custo salvo na venda #'+escHtml(h.num||'')+'.');
 }
 function abrirLixeira(){
   var c=ge('hist-body')&&ge('hist-body').closest('.card');if(!c)return;
@@ -9034,10 +9080,7 @@ function resumoCustosFixos(){
   var comVenda=fechados.map(function(m){return soma(aprov.filter(function(h){return h.data.substring(0,7)===m;})).venda;});
   var n=3;while(n>0&&!(comVenda[n-1]>0))n--;
   var media=n?comVenda.slice(0,n).reduce(function(a,v){return a+v;},0)/n:0;
-  var texto=linhas.map(function(l){return normalizarTextoCusto(l.desc);}).join(' | ');
-  var faltando=[['Sua retirada (pró-labore)',/retirada|pro.?labore|salario|pagamento:/],['Aluguel ou espaço',/aluguel|espaco|condominio|iptu/],['Energia',/energia|luz|enel|eletric/],['Internet e celular',/internet|celular|telefone|vivo|claro|tim\b/],['Contador, aplicativos e assinaturas',/contador|contab|software|aplicativo|assinatura|canva|corel|adobe|sistema/],['Combustível e entregas',/combustivel|gasolina|entrega|uber|motoboy|transporte/]]
-    .filter(function(f){return!f[1].test(texto);}).map(function(f){return f[0];});
-  return{linhas:linhas,total:linhas.reduce(function(a,l){return a+l.valor;},0),das:das,coberto:mesAtual.sobra,semCusto:mesAtual.semCusto,mediaVendas:media,mesesMedia:n,faltando:faltando,mes:MESES_NOMES_CURTO[mes].toLowerCase()+'/'+ano};
+  return{linhas:linhas,total:linhas.reduce(function(a,l){return a+l.valor;},0),das:das,coberto:mesAtual.sobra,semCusto:mesAtual.semCusto,mediaVendas:media,mesesMedia:n,mes:MESES_NOMES_CURTO[mes].toLowerCase()+'/'+ano};
 }
 function normalizarTextoCusto(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();}
 

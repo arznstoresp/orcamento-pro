@@ -1429,7 +1429,7 @@ function renderFixos(){
     (m>0?'<p class="hint">Você vendeu em média <b>'+brl(f.mediaVendas)+"</b> por mês "+(f.mesesMedia===1?"(último mês fechado)":"(últimos "+f.mesesMedia+" meses fechados)")+". Nesse ritmo, <b>"+pct(m)+"</b> de cada venda só paga os custos fixos"+(m>=60?". É muito: revise os custos ou o volume de vendas.":". Abaixo dessa margem, o mês fecha no vermelho.")+"</p>"+
       (m<60&&numBR(TAXAS.minima)!==m?'<button class="btn small" type="button" id="usarMinima">Usar '+pct(m)+" como margem mínima</button>":""):
       '<p class="hint">Ainda não há vendas aprovadas nos últimos meses fechados para calcular a margem que cobre esses custos.</p>')+
-    (f.faltando.length?'<p class="hint">Não encontrei: '+esc(f.faltando.join(", "))+". Se você paga, cadastre em Dashboard MEI, Custos Fixos e Variáveis.</p>":"");
+    (f.total>f.das?"":'<p class="hint">Nenhum custo fixo cadastrado além do DAS. Cadastre em Dashboard MEI, Custos Fixos e Variáveis.</p>');
 }
 $("fixos").addEventListener("click",function(e){
   if(e.target.id!=="usarMinima") return;
@@ -1442,7 +1442,7 @@ function renderCobertura(lucro){
     (falta<=0?"As vendas aprovadas de "+esc(f.mes)+" já pagaram os custos fixos de "+brl(f.total)+".":
       "Custos fixos de "+esc(f.mes)+": "+brl(f.total)+". "+(antes>0?"As vendas aprovadas já cobriram "+brl(antes)+". ":"")+
       (l<=0?"Este pedido não ajuda a pagar o que falta.":l>=falta?"Este pedido paga o que falta e ainda sobram "+brl(l-falta)+".":"Com este pedido, ainda faltam "+brl(falta-l)+"."))+
-    (f.semCusto?" "+(f.semCusto===1?"1 venda aprovada sem custo cadastrado ficou":f.semCusto+" vendas aprovadas sem custo cadastrado ficaram")+" fora dessa conta.":"")+"</span>";
+    (f.semCusto?" "+(f.semCusto===1?"1 venda aprovada sem custo cadastrado ficou":f.semCusto+" vendas aprovadas sem custo cadastrado ficaram")+" fora dessa conta. Clique em Informar custo, no Histórico.":"")+"</span>";
 }
 function renderResumo(){
   var v=0,c=0,f=0; S.products.forEach(function(p){
