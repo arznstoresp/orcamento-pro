@@ -112,8 +112,19 @@ input[type=range]{width:100%;accent-color:var(--brand);margin:0}
 .interno{background:var(--panel-2);border-radius:10px;padding:12px;display:grid;gap:10px}
 .interno h3,.sub{font-size:12px;font-weight:700;color:var(--text)}
 .precos{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:end}
-.precos label{grid-column:span 2}.precos .venda{grid-column:span 3}
-body.papel-vendedor .precos .venda{grid-column:span 2}
+.precos>label{grid-column:span 2}.precos>.venda{grid-column:span 3}
+/* porcentagem sobre o custo: barra + atalhos */
+.acr{grid-column:1/-1;display:grid;gap:9px;padding:4px 0}
+.acr-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:600;color:var(--mute)}
+.acr-topo label{display:flex;align-items:center;gap:6px;color:var(--text);font-size:14px}
+.acr-topo input{width:84px!important;padding:6px 9px!important;text-align:right;font-variant-numeric:tabular-nums}
+.acr input[type=range]{height:24px;cursor:pointer}
+.acr-limites{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-top:-6px}
+.acr-atalhos{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.acr-atalhos label{display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 2px;border:1px solid var(--line-2);border-radius:8px;font-size:13px;color:var(--text);cursor:pointer;font-variant-numeric:tabular-nums}
+.acr-atalhos label:has(:checked){border-color:var(--brand);background:rgba(255,107,0,.14)}
+.acr-atalhos input{width:14px;height:14px;flex:none;margin:0;accent-color:var(--brand)}
+body.papel-vendedor .precos>.venda{grid-column:span 2}
 .conta{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .conta b{color:var(--text)}.conta .mau{color:var(--err)}.conta .meio{color:var(--warn)}
 body.papel-vendedor .custo{display:none!important}
@@ -167,8 +178,10 @@ body.papel-vendedor .custo{display:none!important}
   .tabs{gap:16px;overflow-x:auto}
   .cliente,.mock{grid-template-columns:minmax(0,1fr)}
   .palco{max-width:300px;margin:0 auto}
-  .precos label,.precos .venda{grid-column:span 3}
-  .precos label:last-child{grid-column:1/-1}
+  .precos>label,.precos>.venda{grid-column:span 3}
+  .precos>.estq{grid-column:1/-1}
+  .acr-atalhos{grid-template-columns:repeat(4,1fr)}
+  .acr-atalhos label{min-height:40px}
   .temas{grid-template-columns:1fr 1fr}
   .pega,.prod-head [data-act=up],.prod-head [data-act=down]{display:none}
   .so-celular{display:inline-block!important}
@@ -401,7 +414,7 @@ function generateQR(){
 
 var uid = 0;
 function newProduct(o){
-  var p=Object.assign({name:"",cat:"",desc:"",tech:"",area:"",weight:"",obs:"",img:"",prev:"",iw:1,ih:1,imgv:0,open:true,preco:"",persValor:"",minQtd:"",qtd:1,xbz:null,base:null,mock:null,semLogo:false,aviso:""},o||{});
+  var p=Object.assign({name:"",cat:"",desc:"",tech:"",area:"",weight:"",obs:"",img:"",prev:"",iw:1,ih:1,imgv:0,open:true,preco:"",persValor:"",acr:"",minQtd:"",qtd:1,xbz:null,base:null,mock:null,semLogo:false,aviso:""},o||{});
   p.id="p"+(++uid); // sempre novo: ids de catálogos salvos podem repetir
   if(!p.ref) p.ref=Date.now().toString(36)+Math.random().toString(36).slice(2,8); // liga o produto ao item do orçamento
   return p;
@@ -1190,7 +1203,7 @@ function fotoDaPagina(html){
 }
 async function entrarXbz(d){
   var p=S.products.filter(function(q){ return q.xbz&&q.xbz.cod===d.x.cod; })[0], ja=!!p;
-  if(ja) Object.assign(p.xbz,d.x);
+  if(ja){ Object.assign(p.xbz,d.x); precoPeloAcr(p); }
   else{
     p=newProduct({name:d.name,desc:d.desc||"",area:d.area||"",weight:d.weight||"",qtd:d.x.minimo||1,xbz:d.x});
     p.cat=guessCat(d.name); S.products.push(p);
@@ -1295,12 +1308,38 @@ $("pickOk").addEventListener("click",async function(){
 function logoCss(m){ return "left:"+m.x+"%;top:"+m.y+"%;width:"+m.w+"%;transform:translate(-50%,-50%) rotate("+m.r+"deg);filter:"+(FILTRO[m.modo]||"none"); }
 /* custo por peça: preço original + personalização do fornecedor */
 function custoUnit(p){ return Math.round(((numBR(p.xbz&&p.xbz.custo)||0)+(numBR(p.persValor)||0))*100)/100; }
+/* Preço de venda = custo + acréscimo. p.acr guarda a porcentagem escolhida; vazio = preço digitado à mão. */
+var ACR_ATALHOS=[15,20,25,30,35,45,50], ACR_MIN=10, ACR_MAX=1000;
+/* a barra é logarítmica: metade do curso vai de 10% a 100%, onde se escolhe com mais precisão */
+function acrParaBarra(a){ return Math.round(1000*Math.log(Math.min(ACR_MAX,Math.max(ACR_MIN,a))/ACR_MIN)/Math.log(ACR_MAX/ACR_MIN)); }
+function barraParaAcr(t){ var a=ACR_MIN*Math.pow(ACR_MAX/ACR_MIN,t/1000), passo=a<100?1:a<300?5:10; return Math.round(a/passo)*passo; }
+function temAcr(p){ return p.acr!==""&&p.acr!=null; }
+function acrAtual(p){
+  if(temAcr(p)) return p.acr;
+  var c=custoUnit(p), v=numBR(p.preco); return c>0&&v>0?Math.round((v/c-1)*1000)/10:null;
+}
+function precoPeloAcr(p){ var c=custoUnit(p); if(temAcr(p)&&c>0) p.preco=(Math.round(c*(100+p.acr))/100).toFixed(2).replace(".",","); }
+function acrHTML(p){
+  var a=acrAtual(p), id="acr-"+p.id;
+  return '<div class="acr custo" role="group" aria-label="Acréscimo sobre o custo"><div class="acr-topo"><span id="'+id+'">Acréscimo sobre o custo</span><label><input data-acr="num" inputmode="decimal" aria-labelledby="'+id+'" value="'+(a==null?"":String(a).replace(".",","))+'" placeholder="0">%</label></div>'+
+    '<div><input type="range" min="0" max="1000" step="1" data-acr="barra" aria-labelledby="'+id+'" value="'+acrParaBarra(a||ACR_MIN)+'" aria-valuetext="'+(a==null?"não definido":String(a).replace(".",",")+"%")+'"><div class="acr-limites" aria-hidden="true"><span>10%</span><span>100%</span><span>1000%</span></div></div>'+
+    '<div class="acr-atalhos">'+ACR_ATALHOS.map(function(n){ return '<label><input type="checkbox" data-acr="'+n+'"'+(p.acr===n?" checked":"")+">"+n+"%</label>"; }).join("")+"</div></div>";
+}
+/* atualiza os campos sem redesenhar, para não interromper quem está arrastando ou digitando */
+function sincronizarPreco(p,art,origem){
+  var a=acrAtual(p), txt=a==null?"":String(a).replace(".",","), pr=art.querySelector('[data-k="preco"]'), n=art.querySelector('[data-acr="num"]'), b=art.querySelector('[data-acr="barra"]');
+  if(pr!==origem) pr.value=p.preco;
+  if(n!==origem) n.value=txt;
+  if(b!==origem) b.value=acrParaBarra(a||ACR_MIN);
+  b.setAttribute("aria-valuetext",txt?txt+"%":"não definido");
+  art.querySelectorAll(".acr-atalhos input").forEach(function(c){ c.checked=Number(c.dataset.acr)===p.acr; });
+}
 function contaHTML(p){
   var x=p.xbz||{}, q=parseInt(p.qtd)||0, v=numBR(p.preco), c=custoUnit(p), semPers=!String(p.persValor==null?"":p.persValor).trim(), s=[];
   if(x.estoque!==""&&x.estoque!=null&&q>x.estoque) s.push('<span class="mau">Quantidade maior que o estoque da XBZ.</span>');
   if(x.minimo&&q<x.minimo) s.push('<span class="meio">Abaixo do pedido mínimo da XBZ ('+x.minimo+'), o custo pode subir.</span>');
   if(c>0) s.push('<span class="custo">Custo <b>'+brl(c)+"</b> por peça.</span>");
-  if(v>0) s.push("Total <b>"+brl(v*q)+"</b>"+(c>0?'<span class="custo">, margem <b'+(v<c?' class="mau"':"")+">"+((v-c)/v*100).toFixed(1).replace(".",",")+"%</b>, sem frete</span>":"")+".");
+  if(v>0) s.push("Total <b>"+brl(v*q)+"</b>"+(c>0?'<span class="custo">, margem sobre a venda <b'+(v<c?' class="mau"':"")+">"+((v-c)/v*100).toFixed(1).replace(".",",")+"%</b>, sem frete</span>":"")+".");
   if(c>0&&semPers) s.push('<span class="custo meio">Falta o valor da personalização (digite 0 se não tiver).</span>');
   return s.join(" ");
 }
@@ -1334,7 +1373,8 @@ function prodHTML(p){
     '<div class="interno"><h3>Preço <span class="hint" style="font-weight:400">'+(x.cod?"Cód. "+esc(x.cod)+(x.data?", dados de "+esc(x.data.split("-").reverse().join("/")):""):"")+"</span></h3>"+
       '<div class="precos"><label class="custo"><span>Preço original</span><input data-x="custo" inputmode="decimal" value="'+esc(x.custo?Number(x.custo).toFixed(2).replace(".",","):"")+'" placeholder="0,00"></label>'+
       '<label class="custo"><span>Personalização <small>(por peça)</small></span><input data-k="persValor" inputmode="decimal" value="'+esc(p.persValor)+'" placeholder="0,00"></label>'+
-      '<label><span>Estoque</span><input data-x="estoque" inputmode="numeric" value="'+esc(x.estoque)+'" placeholder="Não informado"></label>'+
+      '<label class="estq"><span>Estoque</span><input data-x="estoque" inputmode="numeric" value="'+esc(x.estoque)+'" placeholder="Não informado"></label>'+
+      acrHTML(p)+
       (campo("Quantidade","qtd",p.qtd,"1",'inputmode="numeric"')+campo("Preço de venda","preco",p.preco,"Você define",'inputmode="decimal"')).replace(/<label>/g,'<label class="venda">')+"</div>"+
       '<div class="conta">'+contaHTML(p)+"</div>"+
       '<div class="hint">Só o preço de venda aparece no catálogo.</div></div>'+
@@ -1359,7 +1399,13 @@ $("list").addEventListener("input",function(ev){
   var t=ev.target, p=prodDe(t), d=t.dataset; if(!p) return; var art=t.closest(".prod");
   if(d.m&&p.mock){ p.mock[d.m]=d.m==="modo"?t.value:Number(t.value); atualizarPalco(p); return; }
   if(d.x){ p.xbz=p.xbz||{cod:"",custo:"",estoque:"",minimo:"",data:""}; p.xbz[d.x]=t.value.trim()===""?"":numBR(t.value); }
-  else if(d.k){ p[d.k]=t.value; schedule(); if(d.k==="desc") art.querySelector(".cc").textContent=t.value.length; }
+  else if(d.acr){
+    if(d.acr==="num") p.acr=t.value.trim()===""?"":numBR(t.value);
+    else if(d.acr==="barra") p.acr=barraParaAcr(Number(t.value));
+    else if(t.checked) p.acr=Number(d.acr); else { p.acr=""; p.preco=""; } // desmarcar limpa o preço calculado
+  }
+  else if(d.k){ p[d.k]=t.value; if(d.k==="preco") p.acr=""; schedule(); if(d.k==="desc") art.querySelector(".cc").textContent=t.value.length; }
+  if(d.acr||d.x==="custo"||d.k==="persValor"||d.k==="preco"){ precoPeloAcr(p); sincronizarPreco(p,art,t); schedule(); }
   var c=art.querySelector(".conta"); if(c) c.innerHTML=contaHTML(p);
 });
 var imgTarget=null;
