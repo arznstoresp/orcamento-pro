@@ -23,6 +23,11 @@ revoke all on schema xbz from public, anon, authenticated;
 create table if not exists xbz.copia_produtos as select * from public.produtos_xbz;
 create table if not exists xbz.copia_precos   as select * from public.precos_xbz;
 
+-- 'catalogo' = produto da lista completa, fora do botão "Sincronizar XBZ"
+alter table public.produtos_xbz drop constraint if exists produtos_xbz_status_check;
+alter table public.produtos_xbz add constraint produtos_xbz_status_check
+  check (status in ('rascunho', 'validado', 'inativo', 'catalogo'));
+
 alter table public.precos_xbz
   add column if not exists estoque integer,
   add column if not exists imagem_url text,
