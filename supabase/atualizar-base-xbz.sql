@@ -1,0 +1,195 @@
+-- Atualização diária da base da XBZ (tabelas produtos_xbz e precos_xbz).
+-- Colar uma vez no SQL Editor do Supabase, trocando os dois valores abaixo.
+-- ATENÇÃO: este repositório é público. Nunca salvar aqui o CNPJ ou o token reais.
+--
+-- O banco pede a lista completa à API de clientes da XBZ todo dia às 6h (Brasília)
+-- e grava preço, estoque e foto. Nada é apagado: produto que saiu da lista fica
+-- "INDISPONÍVEL" com estoque 0. Produtos novos entram com status 'catalogo', que o
+-- botão "Sincronizar XBZ" ignora de propósito: importar milhares de produtos
+-- estouraria o localStorage do app.
+
+begin;
+
+create extension if not exists pg_net;
+create extension if not exists pg_cron;
+create extension if not exists supabase_vault;
+
+create schema if not exists xbz;
+revoke all on schema xbz from public, anon, authenticated;
+
+-- Credenciais guardadas no cofre do Supabase
+do $$
+declare
+  v_cnpj  text := 'COLE_AQUI_O_CNPJ';
+  v_token text := 'COLE_AQUI_O_TOKEN';
+  v_id uuid;
+  r record;
+begin
+  if v_cnpj like 'COLE%' or v_token like 'COLE%' then
+    raise exception 'Troque COLE_AQUI_O_CNPJ e COLE_AQUI_O_TOKEN antes de executar.';
+  end if;
+  for r in select * from (values ('xbz_cnpj', regexp_replace(v_cnpj, '\D', '', 'g')), ('xbz_token', trim(v_token))) t(nome, valor) loop
+    select id into v_id from vault.secrets where name = r.nome;
+    if v_id is null then perform vault.create_secret(r.valor, r.nome);
+    else perform vault.update_secret(v_id, r.valor); end if;
+  end loop;
+end $$;
+
+-- Cópia da base como estava antes da primeira atualização
+create table if not exists xbz.copia_produtos as select * from public.produtos_xbz;
+create table if not exists xbz.copia_precos   as select * from public.precos_xbz;
+
+alter table public.precos_xbz
+  add column if not exists estoque integer,
+  add column if not exists imagem_url text,
+  add column if not exists reposicao text;
+
+create table if not exists xbz.atualizacoes (
+  id bigint generated always as identity primary key,
+  pedido bigint not null,
+  pedido_em timestamptz not null default now(),
+  terminou_em timestamptz,
+  situacao text not null default 'aguardando',
+  itens integer,
+  detalhe text
+);
+
+create or replace function xbz.numero(t text) returns numeric
+language sql immutable set search_path = '' as $$
+  select case
+    when t ~ '^\s*-?\d+(\.\d+)?\s*$' then trim(t)::numeric
+    when t ~ '^\s*-?[\d.]*\d,\d+\s*$' then replace(replace(trim(t), '.', ''), ',', '.')::numeric
+  end
+$$;
+
+-- Passo 1: pede a lista (a resposta chega sozinha alguns instantes depois)
+create or replace function xbz.pedir() returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare v_pedido bigint; v_cnpj text; v_token text;
+begin
+  select decrypted_secret into v_cnpj  from vault.decrypted_secrets where name = 'xbz_cnpj';
+  select decrypted_secret into v_token from vault.decrypted_secrets where name = 'xbz_token';
+  v_pedido := net.http_get(
+    url := 'https://api.minhaxbz.com.br:5001/api/clientes/GetListaDeProdutos',
+    params := jsonb_build_object('cnpj', v_cnpj, 'token', v_token),
+    timeout_milliseconds := 180000);
+  insert into xbz.atualizacoes (pedido) values (v_pedido);
+  return v_pedido;
+end $$;
+
+-- Passo 2: grava a lista recebida
+create or replace function xbz.aplicar(p_lista jsonb) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare v_itens integer; v_antes integer;
+begin
+  if jsonb_typeof(p_lista) is distinct from 'array' then
+    raise exception 'A XBZ não devolveu uma lista de produtos.';
+  end if;
+
+  drop table if exists pg_temp.xbz_nova;
+  create temp table xbz_nova on commit drop as
+  select distinct on (variante) *
+  from (
+    select upper(trim(i->>'CodigoComposto')) as variante,
+           split_part(upper(trim(i->>'CodigoComposto')), '-', 1) as modelo,
+           nullif(trim(i->>'CodigoXbz'), '') as sku,
+           nullif(trim(i->>'Nome'), '') as nome,
+           nullif(trim(i->>'Descricao'), '') as descricao,
+           nullif(trim(i->>'WebTipo'), '') as categoria,
+           nullif(trim(i->>'ImageLink'), '') as imagem,
+           nullif(trim(i->>'SiteLink'), '') as link,
+           nullif(trim(i->>'ReposicaoDataPrevista'), '') as reposicao,
+           coalesce(xbz.numero(i->>'PrecoVenda'), 0) as preco,
+           greatest(coalesce(xbz.numero(i->>'QuantidadeDisponivel'), 0), 0)::integer as estoque
+    from jsonb_array_elements(p_lista) i
+  ) x
+  where variante <> '' and nome is not null
+  order by variante, estoque desc;
+
+  select count(*) into v_itens from pg_temp.xbz_nova;
+  select count(*) into v_antes from public.precos_xbz where disponivel <> 'INDISPONÍVEL';
+  -- Lista cortada ou com formato diferente não pode zerar a base
+  if v_itens < 500 or v_itens < v_antes / 2 then
+    raise exception 'Lista incompleta: % itens. A base não foi alterada.', v_itens;
+  end if;
+  if (select count(*) from pg_temp.xbz_nova where preco > 0) < v_itens / 2
+     or not exists (select 1 from pg_temp.xbz_nova where estoque > 0) then
+    raise exception 'A lista veio sem preços ou sem estoque. A base não foi alterada.';
+  end if;
+
+  -- Alguns modelos já gravados têm código diferente do prefixo (13780N-AMA fica em 13780)
+  update pg_temp.xbz_nova n set modelo = m.codigo_xbz
+  from (select distinct on (split_part(codigo_variante, '-', 1)) split_part(codigo_variante, '-', 1) as prefixo, codigo_xbz
+        from public.precos_xbz order by 1, id) m
+  where m.prefixo = n.modelo;
+
+  update public.precos_xbz p set
+    sku = coalesce(n.sku, p.sku), preco = n.preco, estoque = n.estoque,
+    preco_texto = 'R$ ' || translate(to_char(n.preco, 'FM999,990.00'), ',.', '.,'),
+    disponivel = case when n.preco <= 0 then 'CONSULTE' when n.estoque > 0 then 'SIM' else 'INDISPONÍVEL' end,
+    imagem_url = coalesce(n.imagem, p.imagem_url), reposicao = n.reposicao, atualizado_em = now()
+  from pg_temp.xbz_nova n where n.variante = p.codigo_variante;
+
+  insert into public.precos_xbz (codigo_xbz, codigo_variante, sku, preco, preco_texto, disponivel, estoque, imagem_url, reposicao, atualizado_em)
+  select n.modelo, n.variante, n.sku, n.preco,
+         'R$ ' || translate(to_char(n.preco, 'FM999,990.00'), ',.', '.,'),
+         case when n.preco <= 0 then 'CONSULTE' when n.estoque > 0 then 'SIM' else 'INDISPONÍVEL' end,
+         n.estoque, n.imagem, n.reposicao, now()
+  from pg_temp.xbz_nova n
+  where not exists (select 1 from public.precos_xbz p where p.codigo_variante = n.variante);
+
+  update public.precos_xbz p set disponivel = 'INDISPONÍVEL', estoque = 0, atualizado_em = now()
+  where not exists (select 1 from pg_temp.xbz_nova n where n.variante = p.codigo_variante);
+
+  -- Um registro por modelo, a partir da cor com mais estoque
+  update public.produtos_xbz p set
+    nome = m.nome, descricao = coalesce(m.descricao, p.descricao), categoria = coalesce(m.categoria, p.categoria),
+    imagem_url = coalesce(m.imagem, p.imagem_url), link_fornecedor = coalesce(p.link_fornecedor, m.link), atualizado_em = now()
+  from (select distinct on (modelo) * from pg_temp.xbz_nova order by modelo, estoque desc, variante) m
+  where m.modelo = p.codigo_xbz;
+
+  insert into public.produtos_xbz (codigo_xbz, nome, sku, categoria, descricao, imagem_url, link_fornecedor, status, origem, atualizado_em)
+  select m.modelo, m.nome, m.sku, m.categoria, m.descricao, m.imagem, m.link, 'catalogo', 'xbz', now()
+  from (select distinct on (modelo) * from pg_temp.xbz_nova order by modelo, estoque desc, variante) m
+  where not exists (select 1 from public.produtos_xbz p where p.codigo_xbz = m.modelo);
+
+  return v_itens;
+end $$;
+
+create or replace function xbz.gravar() returns void
+language plpgsql security definer set search_path = '' as $$
+declare a record; r record; v_itens integer;
+begin
+  for a in select * from xbz.atualizacoes where situacao = 'aguardando' order by id loop
+    select * into r from net._http_response where id = a.pedido;
+    if not found then
+      if a.pedido_em < now() - interval '20 minutes' then
+        update xbz.atualizacoes set situacao = 'erro', terminou_em = now(), detalhe = 'A XBZ não respondeu.' where id = a.id;
+      end if;
+      continue;
+    end if;
+    begin
+      if r.status_code is distinct from 200 then
+        raise exception 'A XBZ respondeu %: %', coalesce(r.status_code::text, 'sem código'), left(coalesce(r.error_msg, r.content, ''), 200);
+      end if;
+      v_itens := xbz.aplicar(r.content::jsonb);
+      update xbz.atualizacoes set situacao = 'ok', terminou_em = now(), itens = v_itens where id = a.id;
+    exception when others then
+      update xbz.atualizacoes set situacao = 'erro', terminou_em = now(), detalhe = left(sqlerrm, 300) where id = a.id;
+    end;
+  end loop;
+end $$;
+
+revoke all on all functions in schema xbz from public, anon, authenticated;
+revoke all on all tables in schema xbz from public, anon, authenticated;
+
+-- 9h UTC = 6h em Brasília. A gravação confere a cada 5 minutos se há resposta pendente.
+select cron.schedule('xbz-pedir', '0 9 * * *', 'select xbz.pedir()');
+select cron.schedule('xbz-gravar', '*/5 * * * *', 'select xbz.gravar()');
+
+-- Primeira atualização já agora: fica pronta em até 10 minutos
+select xbz.pedir();
+
+commit;
+
+-- Para conferir depois:  select * from xbz.atualizacoes order by id desc limit 5;

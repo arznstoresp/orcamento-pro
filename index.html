@@ -3569,7 +3569,11 @@ async function sincronizarXBZ(){
     /* 1. Buscar produtos validados */
     var prods=await _xbzFetch('produtos_xbz?select=codigo_xbz,nome,sku,modelo,categoria,descricao,imagem_url,link_fornecedor,status&status=eq.validado&limit=1000');
     /* 2. Buscar preços */
-    var precos=await _xbzFetch('precos_xbz?select=codigo_xbz,codigo_variante,sku,disponivel,preco,preco_texto,venda_minima&order=preco.asc&limit=5000');
+    var precos=[],codigos=(prods||[]).map(function(p){return String(p.codigo_xbz||'').trim();}).filter(Boolean);
+    /* em lotes: a base tem milhares de variações e o Supabase devolve no máximo 1000 linhas por consulta */
+    for(var li=0;li<codigos.length;li+=30){
+      precos=precos.concat(await _xbzFetch('precos_xbz?select=codigo_xbz,codigo_variante,sku,disponivel,preco,preco_texto,venda_minima&order=preco.asc&codigo_xbz=in.('+encodeURIComponent(codigos.slice(li,li+30).map(function(c){return'"'+c+'"';}).join(','))+')'));
+    }
     /* 3. Montar mapa de preços por codigo_xbz */
     var precoMap={};
     (precos||[]).forEach(function(v){
