@@ -1,9 +1,7 @@
--- 1) Troque só os dois textos entre aspas abaixo. 2) Execute tudo de uma vez.
-select set_config('xbz.cnpj',  'COLE_AQUI_O_CNPJ',  false),
-       set_config('xbz.token', 'COLE_AQUI_O_TOKEN', false);
-
 -- Atualização diária da base da XBZ (tabelas produtos_xbz e precos_xbz).
--- Colar uma vez no SQL Editor do Supabase. Conferido com o manual XBZ API V.002 (limite: 24 acessos por dia).
+-- Conferido com o manual XBZ API V.002 (limite: 24 acessos por dia).
+-- Executar uma vez no Supabase. Depois, ligar com o CNPJ (só números) e o token da XBZ:
+--   select xbz.ligar('CNPJ', 'TOKEN');
 -- ATENÇÃO: este repositório é público. Nunca salvar aqui o CNPJ ou o token reais.
 --
 -- O banco pede a lista completa à API de clientes da XBZ todo dia às 6h (Brasília)
@@ -20,24 +18,6 @@ create extension if not exists supabase_vault;
 
 create schema if not exists xbz;
 revoke all on schema xbz from public, anon, authenticated;
-
--- Credenciais guardadas no cofre do Supabase
-do $$
-declare
-  v_cnpj  text := current_setting('xbz.cnpj');
-  v_token text := current_setting('xbz.token');
-  v_id uuid;
-  r record;
-begin
-  if v_cnpj like 'COLE%' or v_token like 'COLE%' then
-    raise exception 'Troque COLE_AQUI_O_CNPJ e COLE_AQUI_O_TOKEN antes de executar.';
-  end if;
-  for r in select * from (values ('xbz_cnpj', regexp_replace(v_cnpj, '\D', '', 'g')), ('xbz_token', trim(v_token))) t(nome, valor) loop
-    select id into v_id from vault.secrets where name = r.nome;
-    if v_id is null then perform vault.create_secret(r.valor, r.nome);
-    else perform vault.update_secret(v_id, r.valor); end if;
-  end loop;
-end $$;
 
 -- Cópia da base como estava antes da primeira atualização
 create table if not exists xbz.copia_produtos as select * from public.produtos_xbz;
@@ -82,12 +62,36 @@ declare v_pedido bigint; v_cnpj text; v_token text;
 begin
   select decrypted_secret into v_cnpj  from vault.decrypted_secrets where name = 'xbz_cnpj';
   select decrypted_secret into v_token from vault.decrypted_secrets where name = 'xbz_token';
+  if v_cnpj is null or v_token is null then
+    raise exception 'Falta guardar o CNPJ e o token da XBZ: use xbz.ligar.';
+  end if;
   v_pedido := net.http_get(
     url := 'https://api.minhaxbz.com.br:5001/api/clientes/GetListaDeProdutos',
     params := jsonb_build_object('cnpj', v_cnpj, 'token', v_token),
     timeout_milliseconds := 180000);
   insert into xbz.atualizacoes (pedido) values (v_pedido);
   return v_pedido;
+end $$;
+
+-- Guarda as credenciais no cofre do Supabase, agenda e já pede a primeira lista.
+-- Também serve para trocar o token depois.
+create or replace function xbz.ligar(p_cnpj text, p_token text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid; r record;
+begin
+  if p_token is null or trim(p_token) = '' or p_token like 'COLE%' then
+    raise exception 'Troque COLE_AQUI_O_TOKEN pelo código de acesso da XBZ.';
+  end if;
+  for r in select * from (values ('xbz_cnpj', regexp_replace(p_cnpj, '\D', '', 'g')), ('xbz_token', trim(p_token))) t(nome, valor) loop
+    select id into v_id from vault.secrets where name = r.nome;
+    if v_id is null then perform vault.create_secret(r.valor, r.nome);
+    else perform vault.update_secret(v_id, r.valor); end if;
+  end loop;
+  -- 9h UTC = 6h em Brasília. A gravação confere a cada 5 minutos se há resposta pendente.
+  perform cron.schedule('xbz-pedir', '0 9 * * *', 'select xbz.pedir()');
+  perform cron.schedule('xbz-gravar', '*/5 * * * *', 'select xbz.gravar()');
+  perform xbz.pedir();
+  return 'Tudo certo! A base fica pronta em até 10 minutos.';
 end $$;
 
 -- Passo 2: grava a lista recebida
@@ -202,15 +206,6 @@ end $$;
 revoke all on all functions in schema xbz from public, anon, authenticated;
 revoke all on all tables in schema xbz from public, anon, authenticated;
 
--- 9h UTC = 6h em Brasília. A gravação confere a cada 5 minutos se há resposta pendente.
-select cron.schedule('xbz-pedir', '0 9 * * *', 'select xbz.pedir()');
-select cron.schedule('xbz-gravar', '*/5 * * * *', 'select xbz.gravar()');
-
--- Primeira atualização já agora: fica pronta em até 10 minutos
-select xbz.pedir();
-
 commit;
-
-select 'Tudo certo! A base fica pronta em até 10 minutos.' as resultado;
 
 -- Para conferir depois:  select * from xbz.atualizacoes order by id desc limit 5;
