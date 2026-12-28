@@ -44,13 +44,21 @@ body.no-app .top h1{display:none} /* o Orçamento Pro já mostra o título */
 
 /* estrutura */
 .layout{display:grid;grid-template-columns:minmax(400px,560px) minmax(0,1fr);align-items:start}
-.editor{padding:0 20px 32px;min-width:0}
+.editor{padding:18px 20px 32px;min-width:0}
 .preview{position:sticky;top:var(--head);height:calc(100vh - var(--head));overflow:auto;padding:16px 24px 32px;border-left:1px solid var(--line);background:#08080B}
-.tabs{position:sticky;top:var(--head);z-index:10;display:flex;gap:20px;background:var(--bg);border-bottom:1px solid var(--line);margin-bottom:18px}
-.tabs button{background:none;border:none;border-bottom:2px solid transparent;padding:14px 0 12px;font-weight:600;font-size:13px;color:var(--mute);cursor:pointer;white-space:nowrap}
-.tabs button:hover{color:var(--text)}
-.tabs button[aria-selected=true]{color:var(--text);border-color:var(--brand)}
+.etapas,.extras{display:flex;align-items:center;gap:4px;flex:none}
+.etapas button,.extras button{border:none;background:none;border-radius:8px;padding:8px 12px;font-weight:600;font-size:13px;color:var(--mute);cursor:pointer;white-space:nowrap}
+.etapas button:hover,.extras button:hover{color:var(--text);background:var(--panel-2)}
+.etapas button[aria-current],.extras button[aria-current]{color:var(--text);background:var(--panel-2)}
+.etapas i{display:inline-grid;place-items:center;width:22px;height:22px;margin-right:8px;border-radius:50%;border:1px solid var(--line-2);font-style:normal;font-size:12px}
+.etapas [aria-current] i{background:var(--brand);border-color:var(--brand);color:#160800}
 .tab-previa{display:none}
+body[data-tela=final] .top .gerar{display:none} /* na etapa 3 o botão está no próprio bloco */
+/* a etapa Preços usa a largura toda: a prévia não muda ali */
+body[data-tela=precos] .layout{grid-template-columns:minmax(0,1fr)}body[data-tela=precos] .preview{display:none}
+body[data-tela=precos] .aba{max-width:1160px;margin:0 auto}
+.seguir{justify-self:end;padding:10px 20px}
+.link{border:none;background:none;padding:0;color:var(--brand-l);font-weight:600;font-size:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .aba{display:grid;gap:16px}
 .bloco{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;min-width:0}
 .bloco h2{font-size:14px;font-weight:700}
@@ -121,11 +129,7 @@ input[type=range]{width:100%;accent-color:var(--brand);margin:0}
 .palco .lg{position:absolute;cursor:move;touch-action:none;user-select:none}
 .palco.sem{aspect-ratio:1;display:grid;place-items:center;color:#666;font-size:13px}
 .ctl{display:grid;gap:10px}
-.interno{background:var(--panel-2);border-radius:10px;padding:12px;display:grid;gap:10px}
-.interno h3,.sub{font-size:12px;font-weight:700;color:var(--text)}
-.precos{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:end}
-.precos>label{grid-column:span 2}
-.precos>.conta{grid-column:span 4;align-self:center}
+.precos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:end}
 .mini{display:block;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;padding:3px 0 0 12px}
 .cod{display:block;border:none;background:none;padding:0 0 3px 12px;font-size:13px;font-weight:700;color:var(--brand-l);cursor:pointer;letter-spacing:.2px}
 .cod:hover{text-decoration:underline}.cod:empty{display:none}
@@ -138,31 +142,45 @@ input[type=range]{width:100%;accent-color:var(--brand);margin:0}
 .ficha .fx input:hover{border-color:var(--line-2)!important}.ficha .fx input:focus{border-color:var(--brand)!important}
 .cores{display:flex;flex-wrap:wrap;gap:5px;padding-top:3px}
 .cores i{font-style:normal;font-size:12px;color:var(--text);border:1px solid var(--line-2);border-radius:99px;padding:2px 9px}.cores .fora{color:var(--mute);border-style:dashed}
-/* margem de lucro: barra + atalhos */
-.marg{grid-column:1/-1;display:grid;gap:9px;padding:4px 0}
-.marg-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:600;color:var(--mute)}
-.marg-topo label{display:flex;align-items:center;gap:6px;color:var(--text);font-size:14px}
-.marg-topo input{width:84px!important;padding:6px 9px!important;text-align:right;font-variant-numeric:tabular-nums}
-.marg input[type=range]{height:24px;cursor:pointer}
-.marg-limites{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-top:-6px}
-.resumo{display:grid;gap:7px;font-size:13px;font-variant-numeric:tabular-nums}
-.resumo>div,.resumo>label{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--mute);font-size:13px;font-weight:400}
-.resumo b{color:var(--text)}.resumo input{width:110px!important;text-align:right}
-.resumo>[hidden]{display:none}
-.lucro b{color:var(--ok);font-size:15px;font-variant-numeric:tabular-nums}.lucro b.mau{color:var(--err)}
-.lucro .rot{flex:1}
+/* margem do pedido */
+#margem{grid-template-columns:auto minmax(160px,1fr) minmax(0,1.5fr);align-items:center;gap:10px 24px}
+#margem .hint{grid-column:1/-1}
+.mnum>span:last-child{display:flex;align-items:center;gap:6px;color:var(--text);font-size:15px}
+.mnum input{width:84px!important;text-align:right;font-variant-numeric:tabular-nums}
+#margBarra{height:24px;cursor:pointer}
+.marg-limites{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-top:-4px}
+/* tabela de preços */
+.tabela{padding:6px 16px;gap:0}
+.lin{display:grid;grid-template-columns:44px minmax(150px,1fr) 104px 104px 84px 78px 112px 112px 30px;gap:2px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.lin.cab{border:0;padding:8px 0;font-size:12px;font-weight:600;color:var(--mute)}
+.lin.cab span:nth-child(n+3){text-align:right}
+.lin .thumb{width:44px;height:44px}
+.quem{min-width:0;cursor:pointer}.quem b{display:block;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quem .cod{padding:0;cursor:inherit}.quem .cod:hover{text-decoration:none}
+.cel>span,.tot>span{display:none}.cel input{text-align:right;padding:8px 9px!important}
+.venda input{font-weight:700!important}.tot{text-align:right;font-weight:600}
+.exc-marg [data-marg],.exc-preco [data-k=preco]{border-color:var(--brand)!important}
+.lin .ic[aria-expanded=true]{transform:rotate(180deg)}
+.avisos{grid-column:2/-1;font-size:12px;color:var(--mute);line-height:1.5}.avisos:empty{display:none}
+.det{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px 24px;padding-top:6px;font-size:12px}
+.det>div{display:grid;color:var(--mute)}.det b{color:var(--text);font-size:13px}
+.mau{color:var(--err)}.meio{color:var(--warn)!important}
+body.papel-vendedor .lin{grid-template-columns:44px minmax(150px,1fr) 90px 120px 120px 30px}
+.contas{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;font-variant-numeric:tabular-nums}
+.contas>*{display:grid;gap:4px;font-size:12px;font-weight:500;color:var(--mute)}.contas b{font-size:16px;color:var(--text)}
+.contas input{width:120px!important}.contas .lucro{margin-left:auto;text-align:right}.contas .lucro b{font-size:20px;color:var(--ok)}.contas .lucro b.mau{color:var(--err)}
+.contas>[hidden]{display:none}
+/* conferência */
+#pend{font-size:13px;display:grid;gap:8px}#pend ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#pend li{display:flex;justify-content:space-between;gap:12px;color:var(--warn)}
 .fixos{border-top:1px solid var(--line-2);margin-top:14px;padding-top:12px;display:grid;gap:6px;font-size:13px;font-variant-numeric:tabular-nums}
 .fixos h3{font-size:13px;font-weight:700}
 .fixos>div{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--mute)}.fixos .soma{color:var(--text);font-weight:700}
 .fixos p{line-height:1.5;margin:4px 0 0}.fixos p b{color:var(--text)}.fixos .btn{justify-self:start}
-.resumo>.cobertura{display:grid;gap:6px;color:var(--mute);line-height:1.5}.resumo>.cobertura[hidden]{display:none}
-.cobertura i{display:block;height:6px;border-radius:3px;background:var(--line-2);overflow:hidden}.cobertura i span{float:left;height:100%;background:var(--mute)}.cobertura i span+span{background:var(--ok)}
 .marg-atalhos{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
 .marg-atalhos label{display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 2px;border:1px solid var(--line-2);border-radius:8px;font-size:13px;color:var(--text);cursor:pointer;font-variant-numeric:tabular-nums}
 .marg-atalhos label:has(:checked){border-color:var(--brand);background:rgba(255,107,0,.14)}
 .marg-atalhos input{width:14px;height:14px;flex:none;margin:0;accent-color:var(--brand)}
-.conta{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
-.conta b{color:var(--text)}.conta .mau{color:var(--err)}.conta .meio{color:var(--warn)}
 body.papel-vendedor .custo{display:none!important}
 
 .so-celular{display:none}
@@ -199,25 +217,33 @@ body.papel-vendedor .custo{display:none!important}
   .layout{grid-template-columns:minmax(0,1fr)}
   .preview{display:none;position:static;height:auto;border-left:0;padding:16px}
   .tab-previa{display:block}
-  body.ver-previa .preview{display:block}
-  body.ver-previa .editor{padding-bottom:0}
-  body.ver-previa .aba{display:none}
+  #margem{grid-template-columns:1fr}
+  .lin.cab{display:none}
+  .lin,body.papel-vendedor .lin{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 10px}
+  .lin:nth-child(2){border-top:0}
+  .lin .thumb{grid-area:1/1}.quem{grid-area:1/2/2/6}.lin .ic{grid-area:1/6;justify-self:end}
+  .quem b{white-space:normal}
+  .cel>span,.tot>span{display:block;font-size:11px;white-space:nowrap}
+  .cel,.tot{grid-column:span 2}.tot{align-self:start}.tot b{display:block;padding-top:10px;font-size:13px}
+  .avisos,.det{grid-column:1/-1}
+  body[data-tela=previa] .preview{display:block}
+  body[data-tela=previa] .editor{padding-bottom:0}
+  body[data-tela=previa] .aba{display:none}
 }
 @media (max-width:620px){
   :root{--head:104px}
-  .top{flex-wrap:wrap;padding:8px 12px}
-  .top h1{flex:none}
-  #status{flex:1 1 0}
-  .top .btn{flex:1;padding:8px 6px}
-  .top .quebra{flex-basis:100%;height:0}
-  .editor{padding:0 12px 24px}
-  .tabs{gap:16px;overflow-x:auto}
+  .top{flex-wrap:wrap;padding:8px 12px;gap:4px 8px}
+  .top h1,.top .gerar{display:none}
+  .etapas{flex-basis:100%}.etapas button{flex:1;padding:10px 4px}
+  .extras{flex:1}.extras button{padding:8px 8px}
+  #status{order:3;flex:1 0 100%;text-align:left}#status:empty{display:none}
+  .seguir{justify-self:stretch;min-height:44px}
+  .contas{gap:12px 20px}.contas .lucro{margin-left:0;text-align:left;flex-basis:100%}
+  .editor{padding:12px 12px 24px}
   .cliente,.mock{grid-template-columns:minmax(0,1fr)}
   #xbzIn{min-height:84px}
   .palco{max-width:210px;margin:0 auto}
-  .precos>label small{display:none}
-  .precos>label{grid-column:span 3}
-  .precos>.larga,.precos>.conta{grid-column:1/-1}
+  .precos{grid-template-columns:1fr 1fr}.precos>.larga{grid-column:1/-1}
   body.no-app .aba{padding-bottom:90px} /* espaço para o botão flutuante do app */
   .g4{grid-template-columns:1fr 1fr}.g5{grid-template-columns:repeat(3,1fr)}
   .marg-atalhos{grid-template-columns:repeat(4,1fr)}
@@ -233,24 +259,15 @@ body.papel-vendedor .custo{display:none!important}
 <body>
 <header class="top">
   <h1>Gerador de Catálogo</h1>
+  <nav class="etapas" aria-label="Etapas"><button type="button" data-aba="produtos"><i>1</i>Produtos</button><button type="button" data-aba="precos"><i>2</i>Preços</button><button type="button" data-aba="final"><i>3</i>Finalizar</button></nav>
   <span id="status" role="status" aria-live="polite"></span>
-  <span class="quebra"></span>
-  <button class="btn" id="btnExportPdf" type="button">Baixar PDF</button>
-  <button class="btn" id="btnExport" type="button">Baixar PPTX</button>
-  <button class="btn" id="btnOrcAberto" type="button" hidden></button>
-  <button class="btn primary" id="btnOrcamento" type="button" hidden>Gerar novo orçamento</button>
+  <nav class="extras" aria-label="Outras telas"><button type="button" data-aba="previa" class="tab-previa">Prévia</button><button type="button" data-aba="salvos">Salvos</button><button type="button" data-aba="config">Configurações</button></nav>
+  <button class="btn primary gerar" id="btnOrcamento" type="button" hidden>Gerar novo orçamento</button>
   <div class="progresso" id="pdfProgressWrap"><div id="pdfProgressBar"></div></div>
 </header>
 
 <main class="layout">
   <section class="editor" aria-label="Editor">
-    <div class="tabs" role="tablist">
-      <button type="button" role="tab" data-aba="produtos" aria-selected="true">Cliente e produtos</button>
-      <button type="button" role="tab" data-aba="visual" aria-selected="false">Textos e visual</button>
-      <button type="button" role="tab" data-aba="salvos" aria-selected="false">Salvos</button>
-      <button type="button" role="tab" data-aba="previa" aria-selected="false" class="tab-previa">Prévia</button>
-    </div>
-
     <div class="aba" id="aba-produtos">
       <details class="bloco sec" id="secCliente" data-sec="cliente" open>
         <summary>Cliente<span class="hint" id="cliInfo"></span></summary>
@@ -294,34 +311,43 @@ body.papel-vendedor .custo{display:none!important}
 
       <div class="linha"><h2 style="font-size:14px">Produtos do catálogo</h2><span class="hint" id="count"></span><span class="sp"></span><button class="btn small danger" id="btnReset" type="button">Limpar tudo</button></div>
       <div id="list"></div>
-      <details class="bloco sec custo" id="resumo" data-sec="resumo" hidden>
-        <summary class="lucro"><span class="rot">Lucro estimado do pedido</span><b id="rsLucro"></b></summary>
-        <div class="corpo resumo">
-          <div><span>Venda</span><b id="rsVenda"></b></div>
-          <div><span>Produtos e personalização</span><span id="rsCusto"></span></div>
-          <div id="rsLinhaTaxas"><span>Imposto e cartão</span><span id="rsTaxas"></span></div>
-          <label><span>Outros custos seus no pedido (R$)</span><input id="rsFrete" inputmode="decimal" placeholder="0,00"></label>
-          <div id="rsFixos" class="cobertura" hidden></div>
-          <p class="hint" id="rsFalta"></p>
-        </div>
-      </details>
-      <details class="bloco sec custo" id="taxas" data-sec="taxas">
-        <summary>Taxas e custos fixos<span class="hint" id="taxasInfo"></span></summary>
-        <div class="corpo">
-        <div class="precos">
-          <label><span>Imposto <small>(% da venda)</small></span><input data-tx="imposto" inputmode="decimal" placeholder="0"></label>
-          <label><span>Cartão <small>(% da venda)</small></span><input data-tx="cartao" inputmode="decimal" placeholder="0"></label>
-          <label class="larga"><span>Margem mínima <small>(%)</small></span><input data-tx="minima" inputmode="decimal" placeholder="Sem aviso"></label>
-        </div>
-        <p class="hint">No MEI o imposto é o DAS, que entra nos custos fixos. Deixe imposto e cartão em branco se você não paga essas taxas por venda. Tudo fica guardado neste aparelho.</p>
-        <div class="fixos" id="fixos" hidden></div>
-        </div>
-      </details>
+      <button class="btn primary seguir" type="button" data-aba="precos">Continuar para Preços</button>
     </div>
 
-    <div class="aba" id="aba-visual" hidden>
-      <details class="bloco sec" data-sec="tema" open>
-        <summary>Tema</summary>
+    <div class="aba" id="aba-precos" hidden>
+      <div class="bloco custo" id="margem" role="group" aria-label="Margem do pedido">
+        <label class="mnum"><span>Margem do pedido</span><span><input id="margNum" inputmode="decimal" placeholder="0">%</span></label>
+        <div><input type="range" id="margBarra" min="10" max="90" step="1" aria-label="Margem do pedido"><div class="marg-limites" aria-hidden="true"><span>10%</span><span>50%</span><span>90%</span></div></div>
+        <div class="marg-atalhos" id="margAtalhos"></div>
+        <p class="hint">Vale para todos os produtos. Para uma exceção, mude a margem ou o preço na linha do produto.</p>
+      </div>
+      <div class="bloco tabela" id="precos"></div>
+      <div class="bloco" id="resumo" hidden>
+        <div class="contas">
+          <div><span>Venda</span><b id="rsVenda"></b></div>
+          <div class="custo"><span>Produtos e personalização</span><b id="rsCusto"></b></div>
+          <div class="custo" id="rsLinhaTaxas"><span>Imposto e cartão</span><b id="rsTaxas"></b></div>
+          <label class="custo"><span>Outros custos (R$)</span><input id="rsFrete" inputmode="decimal" placeholder="0,00"></label>
+          <div class="custo lucro"><span>Lucro do pedido</span><b id="rsLucro"></b></div>
+        </div>
+        <p class="hint custo meio" id="rsFalta"></p>
+      </div>
+      <button class="btn primary seguir" type="button" data-aba="final">Continuar para Finalizar</button>
+    </div>
+
+    <div class="aba" id="aba-final" hidden>
+      <div class="bloco"><h2>Conferência</h2><div id="pend"></div></div>
+      <div class="bloco" id="blocoOrc">
+        <h2>Orçamento</h2>
+        <p class="hint">Abre o formulário já preenchido, com número novo. Você confere e salva.</p>
+        <div class="linha"><button class="btn primary gerar" type="button">Gerar novo orçamento</button><button class="btn" id="btnOrcAberto" type="button" hidden></button></div>
+      </div>
+      <div class="bloco">
+        <h2>Catálogo para o cliente</h2>
+        <div class="linha"><button class="btn" id="btnExportPdf" type="button">Baixar PDF</button><button class="btn" id="btnExport" type="button">Baixar PPTX</button><button class="btn" type="button" data-aba="salvos">Salvar catálogo</button></div>
+      </div>
+      <details class="bloco sec" data-sec="tema">
+        <summary>Tema<span class="hint">cores e opções dos slides</span></summary>
         <div class="corpo">
         <div class="temas" id="themeRow">
           <button data-theme="dark" type="button"><i style="background:linear-gradient(135deg,#0D0D0D 60%,#D14203 60%)"></i>Preto e laranja</button>
@@ -342,22 +368,6 @@ body.papel-vendedor .custo{display:none!important}
         </div>
         </div>
       </details>
-      <details class="bloco sec" data-sec="marca">
-        <summary>Sua marca<span class="hint">logo, nome e contatos</span></summary>
-        <div class="corpo">
-        <div class="logos">
-          <div class="logo-slot" id="logoSlot1" tabindex="0" role="button"></div>
-          <div class="logo-slot" id="logoSlot2" tabindex="0" role="button"></div>
-        </div>
-        <input type="file" accept="image/*" hidden id="logoFile">
-        <div class="g2">
-          <label>Seu nome<input id="s-name"></label>
-          <label>Nome da empresa<input id="s-company"></label>
-          <label>Telefone / WhatsApp<input id="s-tel"></label>
-          <label>Instagram<input id="s-insta"></label>
-        </div>
-        </div>
-      </details>
       <details class="bloco sec" data-sec="textos">
         <summary>Capa e fechamento<span class="hint">textos do primeiro e do último slide</span></summary>
         <div class="corpo">
@@ -373,6 +383,37 @@ body.papel-vendedor .custo{display:none!important}
         <label><span>Subtítulo da capa <small>(vazio para ocultar)</small></span><textarea id="s-sub" rows="2"></textarea></label>
         <label>Título do fechamento<textarea id="s-ctitle" rows="2"></textarea></label>
         <label>Texto do fechamento<textarea id="s-ctext" rows="3"></textarea></label>
+        </div>
+      </details>
+    </div>
+
+    <div class="aba" id="aba-config" hidden>
+      <details class="bloco sec custo" id="taxas" data-sec="taxas" open>
+        <summary>Taxas e custos fixos<span class="hint" id="taxasInfo"></span></summary>
+        <div class="corpo">
+        <div class="precos">
+          <label><span>Imposto <small>(% da venda)</small></span><input data-tx="imposto" inputmode="decimal" placeholder="0"></label>
+          <label><span>Cartão <small>(% da venda)</small></span><input data-tx="cartao" inputmode="decimal" placeholder="0"></label>
+          <label class="larga"><span>Margem mínima <small>(%)</small></span><input data-tx="minima" inputmode="decimal" placeholder="Sem aviso"></label>
+        </div>
+        <p class="hint">Imposto e cartão ficam em branco se você não paga essas taxas por venda. Abaixo da margem mínima, a etapa Preços mostra um aviso. Tudo fica guardado neste aparelho.</p>
+        <div class="fixos" id="fixos" hidden></div>
+        </div>
+      </details>
+      <details class="bloco sec" data-sec="marca" open>
+        <summary>Sua marca<span class="hint">logo, nome e contatos</span></summary>
+        <div class="corpo">
+        <div class="logos">
+          <div class="logo-slot" id="logoSlot1" tabindex="0" role="button"></div>
+          <div class="logo-slot" id="logoSlot2" tabindex="0" role="button"></div>
+        </div>
+        <input type="file" accept="image/*" hidden id="logoFile">
+        <div class="g2">
+          <label>Seu nome<input id="s-name"></label>
+          <label>Nome da empresa<input id="s-company"></label>
+          <label>Telefone / WhatsApp<input id="s-tel"></label>
+          <label>Instagram<input id="s-insta"></label>
+        </div>
         </div>
       </details>
     </div>
@@ -489,7 +530,7 @@ function generateQR(){
 
 var uid = 0;
 function newProduct(o){
-  var p=Object.assign({name:"",cat:"",desc:"",tech:"",area:"",weight:"",obs:"",img:"",prev:"",iw:1,ih:1,imgv:0,open:true,preco:"",persValor:"",marg:"",minQtd:"",qtd:1,xbz:null,base:null,mock:null,semLogo:false,aviso:""},o||{});
+  var p=Object.assign({name:"",cat:"",desc:"",tech:"",area:"",weight:"",obs:"",img:"",prev:"",iw:1,ih:1,imgv:0,open:true,preco:"",persValor:"",marg:"",exc:"",minQtd:"",qtd:1,xbz:null,base:null,mock:null,semLogo:false,aviso:""},o||{});
   p.id="p"+(++uid); // sempre novo: ids de catálogos salvos podem repetir
   if(!p.ref) p.ref=Date.now().toString(36)+Math.random().toString(36).slice(2,8); // liga o produto ao item do orçamento
   return p;
@@ -1361,14 +1402,14 @@ $("xbzBuscar").addEventListener("click",async function(){
       catch(e){ console.warn("[XBZ]",e); nao.push(l[i]); }
     }
     $("xbzIn").value=nao.join("\n");
-    addMsg((ok?ok+(ok===1?" produto adicionado. ":" produtos adicionados. "):"")+(nao.length?"Não encontrei "+nao.join(", ")+" na base salva. "+AJUDA_XBZ:"Confira a data dos dados, ao lado de Preço: a base não é atualizada na hora."),nao.length?"err":"ok");
+    addMsg((ok?ok+(ok===1?" produto adicionado. ":" produtos adicionados. "):"")+(nao.length?"Não encontrei "+nao.join(", ")+" na base salva. "+AJUDA_XBZ:"Confira a data dos dados, na ficha: a base não é atualizada na hora."),nao.length?"err":"ok");
   }finally{ this.disabled=false; }
 });
 document.addEventListener("paste",async function(e){
   var cd=e.clipboardData; if(!cd) return;
   var texto=cd.getData("text/plain"), d=lerPaginaXbz(texto,cd.getData("text/html"));
   if(d){
-    e.preventDefault(); addMsg("Lendo "+d.x.cod+"…");
+    e.preventDefault(); abrirAba("produtos"); addMsg("Lendo "+d.x.cod+"…");
     var r=await entrarXbz(d); addMsg(r.cod+(r.ja?" atualizado.":" adicionado.")+" Cole o próximo produto quando quiser.","ok"); return;
   }
   if(/C[óo]digo[\s\S]*SKU/i.test(texto)){ e.preventDefault(); addMsg("Isso é a lista de produtos. "+AJUDA_XBZ,"err"); return; }
@@ -1400,8 +1441,8 @@ $("pickOk").addEventListener("click",async function(){
     var campos={preco:preco?preco.toFixed(2).replace(".",","):"",minQtd:pc&&pc.qtd>0?pc.qtd+" unidades":(o.minAtacado?String(o.minAtacado):"")};
     addMsg("Adicionando "+(i+1)+" de "+l.length+"…");
     var ex=S.products.filter(function(p){ return p.orcId?p.orcId===o.id:p.name===o.nome; })[0];
-    if(ex){ if(pc){ Object.assign(ex,campos); atual++; } continue; }
-    var p=newProduct(Object.assign({name:o.nome,cat:o.cat||"",desc:cortarDesc(o.desc||""),open:false,orcId:o.id,qtd:pc&&pc.qtd||1},campos));
+    if(ex){ if(pc){ Object.assign(ex,campos,{exc:"preco"}); atual++; } continue; }
+    var p=newProduct(Object.assign({name:o.nome,cat:o.cat||"",desc:cortarDesc(o.desc||""),open:false,exc:preco?"preco":"",orcId:o.id,qtd:pc&&pc.qtd||1},campos));
     if(parseFloat(o.custo)>0) p.xbz={cod:o._xbzCodigo||o.sku||"",sku:o._xbzCodigo?o.sku||"":"",custo:parseFloat(o.custo),estoque:"",minimo:"",data:""};
     S.products.push(p); novos++;
     if(o.foto&&!await porFoto(p,o.foto)) semFoto++;
@@ -1417,13 +1458,15 @@ function abaixoMin(p){ var x=p.xbz||{}; return x.minimo>0&&(parseInt(p.qtd)||0)<
 function custoUnit(p){ return Math.round(((numBR(p.xbz&&p.xbz.custo)||0)*(abaixoMin(p)?1+numBR(p.xbz.acresc)/100:1)+(numBR(p.persValor)||0))*100)/100; }
 /* Preço de venda pela margem de lucro: preço = custo / (1 - taxas - margem).
    A margem é o que sobra da venda depois do custo, do imposto e do cartão.
-   p.marg guarda a margem escolhida; vazio = preço digitado à mão. */
+   S.margem vale para o pedido todo. p.exc marca a exceção: "marg" (margem própria) ou "preco" (preço digitado). */
 var MARG_ATALHOS=[15,20,25,30,35,45,50], MARG_MIN=10, MARG_MAX=90;
-var TAXAS={imposto:"",cartao:"",minima:""};
+var TAXAS={imposto:"",cartao:"",minima:"",margem:""};
 (function(){
   try{ var g=JSON.parse(localStorage.getItem("arzn-taxas-v1")||"null"); if(g){ Object.assign(TAXAS,g); return; } }catch(e){}
   try{ var i=parseFloat(JSON.parse(localStorage.getItem("orcpro_ct_config")||"{}").impostoPct); if(i>0) TAXAS.imposto=String(i).replace(".",","); }catch(e){} // já informado na Precificação
 })();
+function guardarTaxas(){ try{ localStorage.setItem("arzn-taxas-v1",JSON.stringify(TAXAS)); }catch(e){} }
+S.margem=vazio(TAXAS.margem)?"":Number(TAXAS.margem); // começa com a última margem usada
 function pct(n){ return String(Math.round(n*10)/10).replace(".",",")+"%"; }
 function taxaPct(){ return Math.min(90,numBR(TAXAS.imposto)+numBR(TAXAS.cartao)); }
 function lucroUnit(p){ return numBR(p.preco)*(1-taxaPct()/100)-custoUnit(p); }
@@ -1433,59 +1476,97 @@ function margAtual(p){
   var v=numBR(p.preco); return custoUnit(p)>0&&v>0?Math.round(lucroUnit(p)/v*1000)/10:null;
 }
 function precoPelaMarg(p){
+  if(!p.exc){ p.marg=S.margem; p.preco=""; }
   var c=custoUnit(p); if(!temMarg(p)||!(c>0)) return;
   p.marg=Math.min(p.marg,95-taxaPct()); // perto de 100% não existe preço que feche a conta
   p.preco=(Math.ceil(c/(1-(taxaPct()+p.marg)/100)*100-1e-6)/100).toFixed(2).replace(".",",");
 }
-function margHTML(p){
-  var a=margAtual(p), id="marg-"+p.id;
-  return '<div class="marg custo" role="group" aria-label="Margem de lucro"><div class="marg-topo"><span id="'+id+'">Margem de lucro</span><label><input data-marg="num" inputmode="decimal" aria-labelledby="'+id+'" value="'+(a==null?"":String(a).replace(".",","))+'" placeholder="0">%</label></div>'+
-    '<div><input type="range" min="'+MARG_MIN+'" max="'+MARG_MAX+'" step="1" data-marg="barra" aria-labelledby="'+id+'" value="'+(a||MARG_MIN)+'" aria-valuetext="'+(a==null?"não definida":pct(a))+'"><div class="marg-limites" aria-hidden="true"><span>10%</span><span>50%</span><span>90%</span></div></div>'+
-    '<div class="marg-atalhos">'+MARG_ATALHOS.map(function(n){ return '<label><input type="checkbox" data-marg="'+n+'"'+(p.marg===n?" checked":"")+">"+n+"%</label>"; }).join("")+"</div>"+
-    (S.products.length>1?'<div><button class="btn small" data-act="margtodos" type="button">Usar esta margem em todos</button></div>':"")+"</div>";
-}
-/* atualiza os campos sem redesenhar, para não interromper quem está arrastando ou digitando */
-function sincronizarPreco(p,art,origem){
-  var pr=art.querySelector('[data-k="preco"]'); if(!pr) return;
-  var a=margAtual(p), n=art.querySelector('[data-marg="num"]'), b=art.querySelector('[data-marg="barra"]');
-  if(pr!==origem) pr.value=p.preco;
-  if(n!==origem) n.value=a==null?"":String(a).replace(".",",");
-  if(b!==origem) b.value=a||MARG_MIN;
-  b.setAttribute("aria-valuetext",a==null?"não definida":pct(a));
-  art.querySelectorAll(".marg-atalhos input").forEach(function(c){ c.checked=Number(c.dataset.marg)===p.marg; });
-  art.querySelector(".conta").innerHTML=contaHTML(p);
-}
-function margEmTodos(p){
-  if(!temMarg(p)){ setStatus("Escolha primeiro a margem deste produto.","err"); return; }
-  var fixos=0;
-  S.products.forEach(function(q){
-    if(q!==p&&!temMarg(q)&&numBR(q.preco)>0){ fixos++; return; } // preço digitado à mão não é trocado
-    q.marg=p.marg; precoPelaMarg(q);
-  });
-  renderList(); schedule();
-  setStatus("Margem de "+pct(p.marg)+" aplicada."+(fixos?" "+fixos+" com preço digitado à mão "+(fixos===1?"ficou como estava.":"ficaram como estavam."):""),"ok");
-}
-function contaHTML(p){
-  var x=p.xbz||{}, q=parseInt(p.qtd)||0, v=numBR(p.preco), c=custoUnit(p), min=numBR(TAXAS.minima), s=[], i=[];
-  if(x.estoque!==""&&x.estoque!=null&&q>x.estoque) s.push('<span class="mau">Quantidade maior que o estoque da XBZ.</span>');
+var MIN_AUTO=0; // calculada em renderTaxas
+/* margem mínima: a informada em Configurações ou, sem ela, a que paga os custos fixos do mês */
+function minima(){ if(String(TAXAS.minima).trim()) return numBR(TAXAS.minima); return MIN_AUTO; }
+function avisosHTML(p){
+  var x=p.xbz||{}, q=parseInt(p.qtd)||0, v=numBR(p.preco), c=custoUnit(p), s=[], i=[];
+  if(!vazio(x.estoque)&&q>x.estoque) s.push('<span class="mau">Só há '+Number(x.estoque).toLocaleString("pt-BR")+" no estoque da XBZ.</span>");
   if(abaixoMin(p)) s.push('<span class="meio">Abaixo do mínimo da XBZ ('+x.minimo+")"+(numBR(x.acresc)?'<span class="custo">: preço original com +'+pct(numBR(x.acresc))+"</span>":", o custo pode subir")+".</span>");
   if(x.multiplo>1&&q%x.multiplo) s.push('<span class="meio">A XBZ vende em múltiplos de '+x.multiplo+".</span>");
-  if(v>0) s.push("Total <b>"+brl(v*q)+"</b>.");
+  if(!(c>0)&&!(v>0)) i.push('<span class="meio">Falta o preço original.</span>');
   if(c>0){
-    i.push("Custo <b>"+brl(c)+"</b> por peça.");
+    if(!String(p.persValor==null?"":p.persValor).trim()) i.push('<span class="meio">Falta a personalização (digite 0 se não tiver).</span>');
     if(v>0){
-      var l=lucroUnit(p), m=l/v*100;
+      var l=lucroUnit(p), min=minima();
       if(l<0) i.push('<b class="mau">Prejuízo de '+brl(-l)+" por peça.</b>");
-      else{
-        i.push("Sobram <b>"+brl(l)+"</b> por peça, "+pct(m)+" da venda.");
-        if(min>0&&m<min-0.05) i.push('<span class="meio">Abaixo da sua margem mínima de '+pct(min)+".</span>");
-      }
+      else if(min>0&&l/v*100<min-0.05) i.push('<span class="meio">Margem baixa: o mínimo é '+pct(min)+".</span>");
     }
-    if(!String(p.persValor==null?"":p.persValor).trim()) i.push('<span class="meio">Falta o valor da personalização (digite 0 se não tiver).</span>');
   }
+  if(p.exc) i.push("<span>"+(p.exc==="preco"?"Preço digitado à mão.":"Margem só deste produto.")+' <button class="link" type="button" data-pact="voltar">Usar a margem do pedido</button></span>');
   if(i.length) s.push('<span class="custo">'+i.join(" ")+"</span>");
   return s.join(" ");
 }
+function detalheHTML(p){
+  var x=p.xbz||{}, v=numBR(p.preco), c=custoUnit(p), l=lucroUnit(p), q=parseInt(p.qtd)||0, a=[];
+  function d(rot,val,cl){ a.push("<div"+(cl?' class="'+cl+'"':"")+"><span>"+rot+"</span><b>"+val+"</b></div>"); }
+  if(c>0) d("Custo por peça",brl(c),"custo");
+  if(c>0&&v>0){ d("Sobra por peça",(l<0?"− ":"")+brl(Math.abs(l)),"custo"); d("Sobra no total",(l<0?"− ":"")+brl(Math.abs(l*q)),"custo"); }
+  if(!vazio(x.estoque)) d("Estoque",Number(x.estoque).toLocaleString("pt-BR"));
+  if(x.minimo) d("Mínimo",esc(x.minimo));
+  if(x.data) d("Dados de",esc(dataBR(x.data)));
+  return a.join("")||'<span class="hint">Sem dados do fornecedor.</span>';
+}
+/* tabela de preços: uma linha por produto, detalhes só ao clicar */
+var ABERTAS={};
+function linhaHTML(p){
+  var x=p.xbz||{}, a=margAtual(p), ab=!!ABERTAS[p.id];
+  function cel(rot,attr,v,ph,cl,modo){ return '<label class="cel '+(cl||"")+'"><span>'+rot+"</span><input "+attr+' inputmode="'+(modo||"decimal")+'" value="'+esc(v)+'" placeholder="'+ph+'"></label>'; }
+  return '<div class="lin" data-id="'+p.id+'"><div class="thumb">'+(p.prev?'<img alt="" src="'+p.prev+'">':"Sem foto")+"</div>"+
+    '<div class="quem"><span class="cod">'+esc(x.cod||"")+"</span><b>"+esc(p.name||"Produto sem nome")+"</b></div>"+
+    cel("Preço original",'data-x="custo"',x.custo?Number(x.custo).toFixed(2).replace(".",","):"","0,00","custo")+
+    cel("Personalização",'data-k="persValor"',p.persValor,"0,00","custo")+
+    cel("Quantidade",'data-k="qtd"',p.qtd,"1","","numeric")+
+    cel("Margem (%)",'data-marg="num"',a==null?"":String(a).replace(".",","),"–","custo")+
+    cel("Preço de venda",'data-k="preco"',p.preco,"0,00","venda")+
+    '<div class="tot"><span>Total</span><b></b></div>'+
+    '<button class="ic" type="button" data-pact="abrir" aria-expanded="'+ab+'" aria-label="Detalhes de '+esc(p.name||"produto")+'">▾</button>'+
+    '<div class="avisos"></div><div class="det"'+(ab?"":" hidden")+"></div></div>";
+}
+function renderPrecos(){
+  S.products.forEach(precoPelaMarg);
+  $("precos").innerHTML=S.products.length?'<div class="lin cab" aria-hidden="true"><span></span><span>Produto</span><span class="custo">Preço original</span><span class="custo">Personalização</span><span>Quantidade</span><span class="custo">Margem</span><span>Preço de venda</span><span>Total</span><span></span></div>'+S.products.map(linhaHTML).join(""):'<div class="vazio">Adicione os produtos na etapa 1 para definir os preços.</div>';
+  S.products.forEach(function(p){ sincronizarPreco(p); }); mostrarMargem(); renderResumo();
+}
+/* atualiza os campos sem redesenhar, para não interromper quem está digitando */
+function sincronizarPreco(p,origem){
+  var l=document.querySelector('.lin[data-id="'+p.id+'"]'); if(!l) return;
+  var a=margAtual(p), pr=l.querySelector('[data-k="preco"]'), n=l.querySelector('[data-marg]'), t=numBR(p.preco)*(parseInt(p.qtd)||0);
+  if(pr!==origem) pr.value=p.preco;
+  if(n!==origem) n.value=a==null?"":String(a).replace(".",",");
+  l.classList.toggle("exc-marg",p.exc==="marg"); l.classList.toggle("exc-preco",p.exc==="preco");
+  l.querySelector(".tot b").textContent=t>0?brl(t):"–"; l.querySelector(".avisos").innerHTML=avisosHTML(p); l.querySelector(".det").innerHTML=detalheHTML(p);
+}
+function recalcular(origem){ S.products.forEach(function(p){ precoPelaMarg(p); sincronizarPreco(p,origem); }); renderResumo(); schedule(); }
+function mostrarMargem(origem){
+  var m=S.margem, b=$("margBarra"), n=$("margNum");
+  if(n!==origem) n.value=m===""?"":String(m).replace(".",",");
+  if(b!==origem) b.value=m||MARG_MIN; b.setAttribute("aria-valuetext",m===""?"não definida":pct(m));
+  document.querySelectorAll("#margAtalhos input").forEach(function(c){ c.checked=Number(c.value)===m; });
+}
+$("margAtalhos").innerHTML=MARG_ATALHOS.map(function(n){ return '<label><input type="checkbox" value="'+n+'">'+n+"%</label>"; }).join("");
+$("margem").addEventListener("input",function(e){
+  var t=e.target; S.margem=t.type==="checkbox"?(t.checked?Number(t.value):""):t.value.trim()===""?"":numBR(t.value);
+  TAXAS.margem=S.margem; guardarTaxas(); mostrarMargem(t); recalcular();
+});
+$("precos").addEventListener("input",function(e){
+  var t=e.target, d=t.dataset, l=t.closest(".lin"), p=l&&byId(l.dataset.id), v=t.value.trim(); if(!p) return;
+  if(d.x){ p.xbz=p.xbz||{cod:"",custo:"",estoque:"",minimo:"",data:""}; p.xbz.custo=v===""?"":numBR(v); }
+  else if(d.marg){ p.exc=v===""?"":"marg"; p.marg=v===""?"":numBR(v); }
+  else{ p[d.k]=t.value; if(d.k==="preco"){ p.exc=v===""?"":"preco"; p.marg=""; } }
+  precoPelaMarg(p); sincronizarPreco(p,t); renderResumo(); schedule();
+});
+$("precos").addEventListener("change",function(e){ var l=e.target.closest(".lin"), p=l&&byId(l.dataset.id); if(p) sincronizarPreco(p); }); // apagou o campo: volta a mostrar o calculado
+$("precos").addEventListener("click",function(e){
+  var bt=e.target.closest("[data-pact]"), l=e.target.closest(".lin"), p=l&&byId(l.dataset.id); if(!p||e.target.closest("label")) return;
+  if(bt&&bt.dataset.pact==="voltar"){ p.exc=""; precoPelaMarg(p); sincronizarPreco(p); renderResumo(); schedule(); return; }
+  var ab=ABERTAS[p.id]=!ABERTAS[p.id]; l.querySelector(".det").hidden=!ab; l.querySelector("[data-pact=abrir]").setAttribute("aria-expanded",ab);
+});
 var app=null; try{ if(window.parent!==window&&typeof window.parent.receberDoGerador==="function") app=window.parent; }catch(e){}
 /* custos fixos do mês: vêm do Dashboard MEI do Orçamento Pro, só para leitura */
 function lerFixos(){ try{ return app&&typeof app.resumoCustosFixos==="function"?app.resumoCustosFixos():null; }catch(e){ console.warn("[custos fixos]",e); return null; } }
@@ -1497,52 +1578,53 @@ function renderFixos(){
   el.innerHTML="<h3>Custos fixos de "+esc(f.mes)+"</h3>"+
     f.linhas.map(function(l){ return "<div><span>"+esc(l.desc)+"</span><span>"+brl(l.valor)+"</span></div>"; }).join("")+
     '<div class="soma"><span>Total do mês</span><span>'+brl(f.total)+"</span></div>"+
-    (m>0?'<p class="hint">Você vendeu em média <b>'+brl(f.mediaVendas)+"</b> por mês "+(f.mesesMedia===1?"(último mês fechado)":"(últimos "+f.mesesMedia+" meses fechados)")+". Nesse ritmo, <b>"+pct(m)+"</b> de cada venda só paga os custos fixos"+(m>=60?". É muito: revise os custos ou o volume de vendas.":". Abaixo dessa margem, o mês fecha no vermelho.")+"</p>"+
-      (m<60&&numBR(TAXAS.minima)!==m?'<button class="btn small" type="button" id="usarMinima">Usar '+pct(m)+" como margem mínima</button>":""):
+    (m>0?'<p class="hint">Você vendeu em média <b>'+brl(f.mediaVendas)+"</b> por mês "+(f.mesesMedia===1?"(último mês fechado)":"(últimos "+f.mesesMedia+" meses fechados)")+". Nesse ritmo, <b>"+pct(m)+"</b> de cada venda só paga os custos fixos"+(m>=60?". É muito: revise os custos ou o volume de vendas.":". Abaixo dessa margem, o mês fecha no vermelho.")+"</p>":
       '<p class="hint">Ainda não há vendas aprovadas nos últimos meses fechados para calcular a margem que cobre esses custos.</p>')+
+    (f.total>0&&f.coberto>0?'<p class="hint">As vendas aprovadas deste mês '+(f.coberto>=f.total?"já pagaram os custos fixos.":"já cobriram "+brl(f.coberto)+". Faltam "+brl(f.total-f.coberto)+".")+"</p>":"")+
+    (f.semCusto?'<p class="hint">'+(f.semCusto===1?"1 venda aprovada sem custo ficou":f.semCusto+" vendas aprovadas sem custo ficaram")+" fora dessa conta. Clique em Informar custo, no Histórico.</p>":"")+
     (f.total>f.das?"":'<p class="hint">Nenhum custo fixo cadastrado além do DAS. Cadastre em Dashboard MEI, Custos Fixos e Variáveis.</p>');
 }
-$("fixos").addEventListener("click",function(e){
-  if(e.target.id!=="usarMinima") return;
-  var i=document.querySelector('[data-tx="minima"]'); i.value=String(margemFixos(lerFixos())); i.dispatchEvent(new Event("input"));
-});
-function renderCobertura(lucro){
-  var f=lerFixos(), el=$("rsFixos"); el.hidden=!(f&&f.total>0); if(el.hidden) return;
-  var antes=Math.max(0,f.coberto), falta=f.total-antes, l=Math.max(0,lucro), a=Math.min(100,antes/f.total*100);
-  el.innerHTML='<i aria-hidden="true"><span style="width:'+a+'%"></span><span style="width:'+Math.min(100-a,l/f.total*100)+'%"></span></i><span>'+
-    (falta<=0?"As vendas aprovadas de "+esc(f.mes)+" já pagaram os custos fixos de "+brl(f.total)+".":
-      "Custos fixos de "+esc(f.mes)+": "+brl(f.total)+". "+(antes>0?"As vendas aprovadas já cobriram "+brl(antes)+". ":"")+
-      (l<=0?"Este pedido não ajuda a pagar o que falta.":l>=falta?"Este pedido paga o que falta e ainda sobram "+brl(l-falta)+".":"Com este pedido, ainda faltam "+brl(falta-l)+"."))+
-    (f.semCusto?" "+(f.semCusto===1?"1 venda aprovada sem custo cadastrado ficou":f.semCusto+" vendas aprovadas sem custo cadastrado ficaram")+" fora dessa conta. Clique em Informar custo, no Histórico.":"")+"</span>";
-}
 function renderResumo(){
-  var v=0,c=0,f=0; S.products.forEach(function(p){
-    var q=parseInt(p.qtd)||0, pv=numBR(p.preco), cu=custoUnit(p);
-    if(pv>0&&cu>0){ v+=pv*q; c+=cu*q; } else f++;
+  var v=0,vc=0,c=0,f=0; S.products.forEach(function(p){
+    var q=parseInt(p.qtd)||0, pv=numBR(p.preco), cu=custoUnit(p); v+=pv*q;
+    if(pv>0&&cu>0){ vc+=pv*q; c+=cu*q; } else f++;
   });
-  $("resumo").hidden=!v; if(!v) return;
-  var t=v*taxaPct()/100, l=v-c-t-numBR(S.frete);
-  $("rsVenda").textContent=brl(v); $("rsCusto").textContent="− "+brl(c); $("rsTaxas").textContent="− "+brl(t); $("rsLinhaTaxas").hidden=!t;
-  $("rsLucro").textContent=(l<0?"− ":"")+brl(Math.abs(l))+" ("+pct(l/v*100)+")"; $("rsLucro").className=l<0?"mau":"";
+  $("resumo").hidden=!S.products.length; renderPendencias(v);
+  var t=vc*taxaPct()/100, l=vc-c-t-numBR(S.frete), m=vc>0?l/vc*100:0, min=minima();
+  $("rsVenda").textContent=brl(v); $("rsCusto").textContent=brl(c); $("rsTaxas").textContent=brl(t); $("rsLinhaTaxas").hidden=!t;
+  $("rsLucro").textContent=vc>0?(l<0?"− ":"")+brl(Math.abs(l))+" ("+pct(m)+")":"–"; $("rsLucro").className=l<0?"mau":"";
   if(document.activeElement!==$("rsFrete")) $("rsFrete").value=S.frete||"";
-  $("rsFalta").textContent=((f?(f===1?"1 produto sem custo ou preço ficou":f+" produtos sem custo ou preço ficaram")+" fora da conta.":"")).trim(); $("rsFalta").hidden=!f;
-  renderCobertura(l);
+  var a=[]; if(f) a.push(f===1?"1 produto sem custo ou preço ficou fora do lucro.":f+" produtos sem custo ou preço ficaram fora do lucro.");
+  if(vc>0&&min>0&&l>=0&&m<min-0.05) a.push("Margem do pedido abaixo do mínimo de "+pct(min)+".");
+  $("rsFalta").textContent=a.join(" "); $("rsFalta").hidden=!a.length;
+}
+/* etapa 3: o que falta antes de enviar */
+function renderPendencias(venda){
+  var P=S.products, a=[];
+  function n(f){ return P.filter(f).length; }
+  function item(q,um,varios,aba){ if(q) a.push('<li><span>'+(q===1?um:q+" "+varios)+'</span><button class="link" type="button" data-aba="'+aba+'">'+(aba==="produtos"?"Ver produtos":"Ver preços")+"</button></li>"); }
+  if(!P.length) a.push('<li><span>Nenhum produto ainda</span><button class="link" type="button" data-aba="produtos">Adicionar</button></li>');
+  else{
+    if(!String(S.client.name||"").trim()) item(1,"Falta o nome do cliente","","produtos");
+    item(n(function(p){ return !(p.base&&p.base.img); }),"1 produto sem foto","produtos sem foto","produtos");
+    item(n(function(p){ return !(numBR(p.preco)>0); }),"1 produto sem preço de venda","produtos sem preço de venda","precos");
+    if(!document.body.classList.contains("papel-vendedor")) item(n(function(p){ return numBR(p.preco)>0&&custoUnit(p)>0&&lucroUnit(p)<0; }),"1 produto com prejuízo","produtos com prejuízo","precos");
+  }
+  $("pend").innerHTML=(P.length?"<p>"+(P.length===1?"1 produto":P.length+" produtos")+(venda>0?", total de <b>"+brl(venda)+"</b>":"")+(a.length?".":". Tudo pronto.")+"</p>":"")+(a.length?"<ul>"+a.join("")+"</ul>":"");
 }
 function renderTaxas(){
   var a=[]; if(String(TAXAS.imposto).trim()) a.push("imposto "+pct(numBR(TAXAS.imposto))); if(String(TAXAS.cartao).trim()) a.push("cartão "+pct(numBR(TAXAS.cartao)));
   if(numBR(TAXAS.minima)>0) a.push("mínima "+pct(numBR(TAXAS.minima)));
-  $("taxasInfo").textContent=a.length?a.join(", "):"margem mínima não definida"; renderFixos();
+  $("taxasInfo").textContent=a.join(", "); renderFixos();
+  var auto=margemFixos(lerFixos()); MIN_AUTO=auto<60?auto:0; document.querySelector('[data-tx="minima"]').placeholder=auto>0&&auto<60?"Automática: "+pct(auto):"Sem aviso";
 }
 document.querySelectorAll("[data-tx]").forEach(function(i){
   i.value=TAXAS[i.dataset.tx];
   i.addEventListener("input",function(){
-    TAXAS[i.dataset.tx]=i.value; try{ localStorage.setItem("arzn-taxas-v1",JSON.stringify(TAXAS)); }catch(e){}
-    S.products.forEach(function(p){ precoPelaMarg(p); var art=document.querySelector('.prod[data-id="'+p.id+'"]'); if(art) sincronizarPreco(p,art); });
-    renderTaxas(); renderResumo(); schedule();
+    TAXAS[i.dataset.tx]=i.value; guardarTaxas(); renderTaxas(); recalcular();
   });
 });
 $("rsFrete").addEventListener("input",function(){ S.frete=this.value; renderResumo(); });
-renderTaxas();
 function campo(rot,k,v,ph,extra){ return "<label><span>"+rot+'</span><input data-k="'+k+'" value="'+esc(v)+'" placeholder="'+esc(ph||"")+'" '+(extra||"")+"></label>"; }
 /* seções que abrem e fecham: guarda a escolha neste aparelho */
 var SECOES={}; try{ SECOES=JSON.parse(localStorage.getItem("arzn-secoes-v1")||"{}")||{}; }catch(e){}
@@ -1559,6 +1641,7 @@ function fx(x,k,rot,ph){ var v=x[k]; return '<label class="fx"><span>'+rot+'</sp
 function dataBR(d){ return d.split("-").reverse().join("/"); }
 function fichaHTML(x){
   return '<div class="ficha">'+
+    (x.data?'<p class="hint">Dados de '+esc(dataBR(x.data))+"</p>":"")+
     (x.cod&&!x.ncm?'<p class="hint">A busca por link ou código não traz medidas nem caixa master. Para completar a ficha, copie a página deste produto no Minha XBZ (Ctrl+A, Ctrl+C) e cole aqui (Ctrl+V).</p>':"")+
     '<div class="g3">'+fx(x,"cod","Código")+fx(x,"sku","SKU")+fx(x,"ncm","NCM")+"</div>"+
     (x.cores?'<div class="fx"><span>Cores'+(x.coresData?" (base de "+dataBR(x.coresData)+")":"")+'</span><div class="cores">'+x.cores.map(function(c){ var s=c.s==="SIM"?"":c.s==="CONSULTE"?"consulte":"indisponível"; return "<i"+(s?' class="fora"':"")+">"+esc(c.n)+(s?" · "+s:c.q>0?" · "+c.q.toLocaleString("pt-BR"):"")+"</i>"; }).join("")+"</div></div>":"")+
@@ -1597,13 +1680,6 @@ function prodHTML(p){
             '<div class="linha"><button class="btn small" data-act="img" type="button">Trocar foto</button><button class="btn small" data-act="baixar" type="button">Baixar imagem</button></div>'))+
       "</div>"+
     "</div>"+
-    '<div class="interno"><h3>Preço <span class="hint" style="font-weight:400">'+[vazio(x.estoque)?"":"estoque "+Number(x.estoque).toLocaleString("pt-BR"),x.minimo?"mínimo "+esc(x.minimo):"",x.cod&&x.data?"dados de "+esc(dataBR(x.data)):""].filter(Boolean).join(", ")+"</span></h3>"+
-      '<div class="precos"><label class="custo"><span>Preço original</span><input data-x="custo" inputmode="decimal" value="'+esc(x.custo?Number(x.custo).toFixed(2).replace(".",","):"")+'" placeholder="0,00"></label>'+
-      '<label class="custo"><span>Personalização <small>(por peça)</small></span><input data-k="persValor" inputmode="decimal" value="'+esc(p.persValor)+'" placeholder="0,00"></label>'+
-      campo("Quantidade","qtd",p.qtd,"1",'inputmode="numeric"').replace("<label>",'<label class="larga">')+
-      margHTML(p)+
-      campo("Preço de venda","preco",p.preco,"Você define",'inputmode="decimal"').replace("<label>",'<label class="larga">')+
-      '<div class="conta">'+contaHTML(p)+"</div></div></div>"+
     sec("p-mais","Ficha do produto",[x.sku?"SKU "+esc(x.sku):"",x.ncm?"NCM "+esc(x.ncm):""].filter(Boolean).join(", ")||"medidas, caixa, descrição",
       fichaHTML(x)+'<h4>No slide do cliente</h4><div class="g2">'+campo("Categoria","cat",p.cat,"Ex.: Bebidas")+campo("Quantidade mínima","minQtd",p.minQtd,"Ex.: 50 unidades")+"</div>"+
       '<label><span>Descrição <small><span class="cc">'+String(p.desc||"").length+"</span>/"+DESC_MAX+'</small></span><textarea data-k="desc" rows="2" maxlength="'+DESC_MAX+'">'+esc(p.desc)+"</textarea></label>"+
@@ -1613,7 +1689,7 @@ function prodHTML(p){
 }
 function renderList(){
   $("list").innerHTML=S.products.length?S.products.map(prodHTML).join(""):'<div class="vazio">Nenhum produto ainda. Cole um produto da XBZ, escolha dos seus produtos ou solte fotos acima.</div>';
-  renderResumo(); cliInfo();
+  renderPrecos(); cliInfo();
   // cliente já preenchido e produtos na lista: recolhe, a menos que a pessoa tenha escolhido deixar aberto
   if(!("cliente" in SECOES)) $("secCliente").open=!(S.products.length&&S.client.name&&S.client.logo);
 }
@@ -1627,15 +1703,10 @@ function atualizarPalco(p){ var l=document.querySelector('.prod[data-id="'+p.id+
 $("list").addEventListener("input",function(ev){
   var t=ev.target, p=prodDe(t), d=t.dataset; if(!p) return; var art=t.closest(".prod");
   if(d.m&&p.mock){ p.mock[d.m]=d.m==="modo"?t.value:Number(t.value); atualizarPalco(p); return; }
-  if(d.x){ p.xbz=p.xbz||{cod:"",custo:"",estoque:"",minimo:"",data:""}; p.xbz[d.x]=t.value.trim()===""?"":X_NUM.indexOf(d.x)>=0?numBR(t.value):t.value.trim(); if(d.x==="cod") art.querySelector(".cod").textContent=p.xbz.cod; }
-  else if(d.marg){
-    if(d.marg==="num") p.marg=t.value.trim()===""?"":numBR(t.value);
-    else if(d.marg==="barra") p.marg=Number(t.value);
-    else if(t.checked) p.marg=Number(d.marg); else { p.marg=""; p.preco=""; } // desmarcar limpa o preço calculado
-  }
-  else if(d.k){ p[d.k]=t.value; if(d.k==="preco") p.marg=""; schedule(); if(d.k==="desc") art.querySelector(".cc").textContent=t.value.length; }
-  if(d.marg||d.x==="custo"||d.k==="persValor"||d.k==="qtd"||d.k==="preco"){ precoPelaMarg(p); schedule(); }
-  sincronizarPreco(p,art,t); renderResumo();
+  if(d.x){
+    p.xbz=p.xbz||{cod:"",custo:"",estoque:"",minimo:"",data:""}; p.xbz[d.x]=t.value.trim()===""?"":X_NUM.indexOf(d.x)>=0?numBR(t.value):t.value.trim();
+    if(d.x==="cod") art.querySelector(".cod").textContent=p.xbz.cod; renderPrecos(); schedule();
+  }else if(d.k){ p[d.k]=t.value; schedule(); if(d.k==="desc") art.querySelector(".cc").textContent=t.value.length; if(d.k==="name") renderPrecos(); }
 });
 var imgTarget=null;
 $("list").addEventListener("click",function(ev){
@@ -1645,7 +1716,6 @@ $("list").addEventListener("click",function(ev){
   else if(act==="up") move(p.id,-1);
   else if(act==="down") move(p.id,1);
   else if(act==="del"){ S.products=S.products.filter(function(x){return x!==p;}); renderList(); schedule(); }
-  else if(act==="margtodos") margEmTodos(p);
   else if(act==="dup"){
     var c=JSON.parse(JSON.stringify(p)); delete c._t; c=newProduct(Object.assign(c,{id:undefined,ref:undefined}));
     S.products.splice(S.products.indexOf(p)+1,0,c); abrirSo(c); renderList(); schedule();
@@ -1684,7 +1754,13 @@ function dadosParaSalvar(){
 async function aplicarCatalogo(d,nome){
   d=JSON.parse(JSON.stringify(d)); delete d._name; delete d._exportedAt;
   if(!Array.isArray(d.products)) throw new Error("arquivo sem produtos");
-  Object.assign(S,{frete:""},d); S.client=Object.assign({name:"",cnpj:"",logo:""},d.client);
+  Object.assign(S,{frete:"",margem:""},d);
+  if(d.margem===undefined){ // catálogo salvo antes da margem do pedido: a mais usada vira a do pedido
+    var ms={}; d.products.forEach(function(p){ if(temMarg(p)) ms[p.marg]=(ms[p.marg]||0)+1; });
+    var top=Object.keys(ms).sort(function(x,y){ return ms[y]-ms[x]; })[0]; S.margem=top===undefined?"":Number(top);
+    d.products.forEach(function(p){ p.exc=temMarg(p)?(p.marg===S.margem?"":"marg"):numBR(p.preco)>0?"preco":""; });
+  }
+  S.client=Object.assign({name:"",cnpj:"",logo:""},d.client);
   S.products=d.products.map(function(p){
     if(!p.base&&p.img) p.base={img:p.img,prev:p.prev||p.img,iw:p.iw||1,ih:p.ih||1};
     return newProduct(Object.assign(p,{id:undefined,open:false}));
@@ -1930,13 +2006,14 @@ $("logoFile").addEventListener("change",async function(){
 });
 
 /* ---------- eventos gerais ---------- */
+/* etapas: Produtos, Preços e Finalizar; Salvos e Configurações ficam à parte */
 function abrirAba(nome){
-  Array.prototype.forEach.call(document.querySelectorAll(".tabs button"),function(b){ b.setAttribute("aria-selected",b.dataset.aba===nome?"true":"false"); });
-  document.body.classList.toggle("ver-previa",nome==="previa");
-  if(nome!=="previa") ["produtos","visual","salvos"].forEach(function(n){ $("aba-"+n).hidden=n!==nome; });
+  document.querySelectorAll(".top [data-aba]").forEach(function(b){ if(b.dataset.aba===nome) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
+  document.body.dataset.tela=nome; if(nome==="produtos") renderList(); // resumo de preço de cada produto em dia
+  if(nome!=="previa") ["produtos","precos","final","salvos","config"].forEach(function(n){ $("aba-"+n).hidden=n!==nome; });
   window.scrollTo(0,0);
 }
-document.querySelector(".tabs").addEventListener("click",function(e){ var b=e.target.closest("[data-aba]"); if(b) abrirAba(b.dataset.aba); });
+document.addEventListener("click",function(e){ var b=e.target.closest("[data-aba]"); if(b) abrirAba(b.dataset.aba); });
 $("themeRow").addEventListener("click",function(ev){ var b=ev.target.closest("[data-theme]"); if(!b) return; S.theme=b.dataset.theme; saveSettings(); preencherCampos(); schedule(); });
 $("accentPicker").addEventListener("input",function(){ S.accentColor=this.value; saveSettings(); schedule(); });
 $("btnAccentReset").addEventListener("click",function(){ S.accentColor=""; saveSettings(); preencherCampos(); schedule(); });
@@ -1978,10 +2055,10 @@ $("btnReset").addEventListener("click",function(){
 });
 
 /* ---------- enviar para o orçamento (quando aberto dentro do Orçamento Pro) ---------- */
-$("btnOrcamento").hidden=!app; document.body.classList.toggle("no-app",!!app);
+document.querySelectorAll(".gerar").forEach(function(b){ b.hidden=!app; b.addEventListener("click",function(){ enviarOrcamento(b,true); }); }); $("blocoOrc").hidden=!app; document.body.classList.toggle("no-app",!!app);
 /* o papel de vendedor pode ser definido depois que esta tela carrega */
 function conferirPapel(){ try{ document.body.classList.toggle("papel-vendedor",window.parent.document.body.classList.contains("papel-vendedor")); }catch(e){} }
-conferirPapel(); window.addEventListener("focus",function(){ conferirPapel(); renderTaxas(); renderResumo(); }); document.addEventListener("pointerdown",conferirPapel);
+conferirPapel(); window.addEventListener("focus",function(){ conferirPapel(); renderTaxas(); recalcular(); }); document.addEventListener("pointerdown",conferirPapel);
 /* segundo botão: só aparece quando já existe um orçamento aberto no formulário */
 function verOrcAberto(){
   var a=null; try{ a=app&&app.orcamentoAberto(); }catch(e){ console.warn("[orçamento]",e); }
@@ -1991,7 +2068,6 @@ function verOrcAberto(){
 }
 window.aoMostrarGerador=function(){ verOrcAberto(); conferirPapel(); renderTaxas(); renderResumo(); };
 verOrcAberto();
-$("btnOrcamento").addEventListener("click",function(){ enviarOrcamento(this,true); });
 $("btnOrcAberto").addEventListener("click",function(){ enviarOrcamento(this,false); });
 function enviarOrcamento(bt,novo){
   if(!S.products.length){ setStatus("Adicione pelo menos um produto.","err"); return; }
@@ -2015,7 +2091,7 @@ window.addEventListener("load",function(){
   generateQR();
   if(window.__pptxLoadFailed||window.__jspdfLoadFailed||window.__h2cLoadFailed) setStatus("Sem conexão com o gerador de arquivos. Recarregue a página antes de baixar.","err",true);
 });
-S.products=[]; preencherCampos(); renderList(); renderPreview();
+S.products=[]; preencherCampos(); renderTaxas(); abrirAba("produtos"); renderPreview();
 window.__gen={S:S,buildSlides:buildSlides,renderPreview:renderPreview,renderList:renderList,newProduct:newProduct,aplicarCatalogo:aplicarCatalogo};
 })();
 </script>
