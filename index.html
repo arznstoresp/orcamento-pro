@@ -913,7 +913,7 @@ body.papel-vendedor .xbz-custo{display:none}
         </div>
         <button class="add-row" onclick="addItem()">＋ Adicionar item</button>
         <button class="add-row" style="margin-top:4px;border-color:var(--brand);color:var(--brand)" onclick="openCatPicker()">📦 Inserir do catálogo</button>
-        <button class="add-row" style="margin-top:4px;border-color:var(--brand);color:var(--brand)" onclick="openXbzLinksModal()">🔗 Colar links da XBZ e montar mockup</button>
+        <button class="add-row" style="margin-top:4px;border-color:var(--brand);color:var(--brand)" onclick="openXbzLinksModal()">🔗 Colar produtos da XBZ e montar mockup</button>
         <div class="g2 mt">
           <div><label class="lbl">Desconto geral (%)</label><input type="number" id="inp-desc" value="0" min="0" max="100" oninput="recalc()"></div>
           <div><label class="lbl">Frete (R$)</label><input type="number" id="inp-frete" value="0" min="0" step="0.01" oninput="recalc()"></div>
@@ -2223,12 +2223,12 @@ body.papel-vendedor .xbz-custo{display:none}
 <!-- ORÇAMENTO POR LINKS DA XBZ -->
 <div class="modal-overlay" id="modal-xbz-links">
   <div class="modal" style="width:980px">
-    <div class="modal-title">🔗 Produtos da XBZ por link</div>
+    <div class="modal-title">🔗 Produtos da XBZ</div>
     <div class="g2" style="margin-bottom:10px">
       <div>
-        <label class="lbl" for="xbz-links">Links dos produtos, um por linha</label>
-        <textarea id="xbz-links" style="min-height:96px" placeholder="Cole aqui os links da XBZ"></textarea>
-        <button class="btn btn-brand" id="btn-xbz-buscar" style="margin-top:6px" onclick="buscarXbzLinks()">🔎 Buscar produtos</button>
+        <label class="lbl" for="xbz-links">Produtos</label>
+        <textarea id="xbz-links" style="min-height:96px" placeholder="No Minha XBZ, abra o produto, aperte Ctrl+A e Ctrl+C, e cole aqui com Ctrl+V. Repita para cada produto.&#10;Também aceita links do site ou códigos, um por linha."></textarea>
+        <button class="btn btn-brand" id="btn-xbz-buscar" style="margin-top:6px" onclick="buscarXbzLinks()">🔎 Buscar links ou códigos</button>
       </div>
       <div>
         <label class="lbl">Logo do cliente</label>
@@ -3770,7 +3770,7 @@ function _xbzEstoqueDaLinha(v){
   return k?Number(v[k]):'';
 }
 function _xbzNovo(link){
-  return{link:link,cod:'',nome:'',foto:'',custo:'',estoque:'',disp:'',data:'',vars:[],vi:0,qty:1,price:'',aviso:'',rid:null,mock:Object.assign({},XBZ_MOCK_PADRAO)};
+  return{link:link,cod:'',nome:'',foto:'',custo:'',estoque:'',disp:'',data:'',minimo:'',gravacao:'',vars:[],vi:0,qty:1,price:'',aviso:'',rid:null,mock:Object.assign({},XBZ_MOCK_PADRAO)};
 }
 function _xbzAplicarVariante(x){
   var v=x.vars[x.vi];if(!v)return;
@@ -3832,7 +3832,10 @@ function _xbzMsg(t,erro){var e=ge('xbz-links-msg');e.style.display=t?'block':'no
 async function buscarXbzLinks(){
   var links=val('xbz-links').split(/[\s,;]+/).filter(function(l){return l.length>=3;});
   links=links.filter(function(l,i){return links.indexOf(l)===i;});
-  if(!links.length){_xbzMsg('Cole pelo menos um link da XBZ.',true);return;}
+  if(links.some(function(l){return/minhaxbz\.com\.br\/aplicacao/i.test(l);})){
+    _xbzMsg('Esse endereço é igual para todos os produtos. No Minha XBZ, abra o produto, aperte Ctrl+A e Ctrl+C, e cole aqui com Ctrl+V.',true);return;
+  }
+  if(!links.length){_xbzMsg('Cole um produto, um link ou um código da XBZ.',true);return;}
   var btn=ge('btn-xbz-buscar');btn.disabled=true;btn.textContent='⏳ Buscando...';_xbzMsg('');
   try{
     var novos=await Promise.all(links.map(_xbzBuscarLink));
@@ -3841,8 +3844,68 @@ async function buscarXbzLinks(){
     setVal('xbz-links','');
     _xbzMsg((novos.length-faltam)+' de '+novos.length+' produto(s) encontrado(s).'+(faltam?' Complete os outros à mão.':''),faltam>0);
     renderXbzLinks();
-  }finally{btn.disabled=false;btn.textContent='🔎 Buscar produtos';}
+  }finally{btn.disabled=false;btn.textContent='🔎 Buscar links ou códigos';}
 }
+
+// ── Página do produto copiada do Minha XBZ (Ctrl+A, Ctrl+C) ──
+// O endereço do portal é igual para todos os produtos, então lemos o que a própria pessoa copiou da tela.
+function _xbzNumBR(s){return parseFloat(String(s||'').replace(/\./g,'').replace(',','.'))||0;}
+function lerPaginaMinhaXbz(texto,html){
+  var t=String(texto||'').replace(/\u00a0/g,' ').replace(/[ \t]+/g,' ');
+  // A ficha do produto é a única parte com NCM; a lista de produtos não tem
+  var f=t.match(/C[óo]digo\s*:?\s*([0-9A-Z][0-9A-Z.\-\/]{3,20})\s*SKU\s*:?\s*([0-9A-Z]+)\s*NCM/i)||t.match(/C[óo]digo\s*:?\s*SKU\s*:?\s*NCM\s*:?\s*([0-9A-Z][0-9A-Z.\-\/]{3,20})\s+([0-9A-Z]+)/i);
+  if(!f)return null;
+  var x=_xbzNovo(''),antes=t.slice(0,f.index).split('\n').map(function(l){return l.trim();}).filter(Boolean),dep=t.slice(f.index);
+  x.cod=f[1].toUpperCase();
+  var k=antes.map(function(l){return l.toUpperCase();}).lastIndexOf(x.cod);
+  x.nome=(k>=0?antes.slice(k+1).find(function(l){return l.length>3;}):antes[antes.length-1])||x.cod;
+  var e=dep.match(/Estoque\s*:?\s*[^\d\n]{0,12}\s*(\d{1,3}(?:\.\d{3})+|\d+)/i),p=dep.match(/R\$\s*(\d[\d.]*,\d{2})/);
+  if(e)x.estoque=_xbzNumBR(e[1]);
+  if(p)x.custo=_xbzNumBR(p[1]);
+  x.disp=e?(x.estoque>0?'SIM':'NÃO'):'';
+  x.data=hoje();
+  var mn=dep.match(/M[íi]nimo\s*:?\s*(\d[\d.]*)/i),g=dep.match(/grava[çc][ãa]o\s*(\([^)]*\))?\s*:?\s*([\d,.]+\s*cm\s*x\s*[\d,.]+\s*cm)/i);
+  if(mn){x.minimo=_xbzNumBR(mn[1]);x.qty=x.minimo||1;}
+  if(g)x.gravacao=g[2];
+  x.foto=_xbzFotoDaPagina(html);
+  var falta=[];if(!x.custo)falta.push('preço');if(!e)falta.push('estoque');if(!x.foto)falta.push('foto');
+  if(falta.length)x.aviso='Não veio na cópia: '+falta.join(', ')+'. Complete abaixo.'+(x.foto?'':' Para a foto: botão direito nela, "Copiar imagem", e cole aqui com Ctrl+V.');
+  return x;
+}
+// Foto principal: a primeira imagem de produto no menor bloco da página que contém a ficha
+function _xbzFotoDaPagina(html){
+  if(!html)return'';
+  var doc=new DOMParser().parseFromString(html,'text/html');
+  var no=Array.from(doc.querySelectorAll('body *')).filter(function(n){return!n.children.length&&/^\s*NCM\s*:?\s*$/i.test(n.textContent);})[0];
+  function boas(raiz,so){
+    return Array.from(raiz.querySelectorAll('img')).map(function(im){return im.getAttribute('src')||'';}).filter(function(s){
+      return/^https:\/\//i.test(s)&&(so?/\/produtos?\//i.test(s):!/(logo|icon|cores?\/|\.svg)/i.test(s));
+    });
+  }
+  for(var passo=0;passo<2;passo++){
+    for(var n=no||doc.body;n;n=n.parentElement){var a=boas(n,passo===0);if(a.length)return a[0];}
+  }
+  return'';
+}
+document.addEventListener('paste',function(e){
+  if(!/open/.test(ge('modal-xbz-links').className)||!e.clipboardData)return;
+  var texto=e.clipboardData.getData('text/plain'),html=e.clipboardData.getData('text/html');
+  var novo=lerPaginaMinhaXbz(texto,html);
+  if(novo){
+    e.preventDefault();
+    var ja=_xbzLista.find(function(x){return String(x.cod).toUpperCase()===novo.cod;});
+    if(ja){['custo','estoque','disp','data','minimo','gravacao','aviso'].forEach(function(c){ja[c]=novo[c];});if(!ja.foto)ja.foto=novo.foto;ja.vars=[];if(ja.foto&&/foto/.test(ja.aviso))ja.aviso='';}
+    else _xbzLista.push(novo);
+    _xbzMsg((ja?'Atualizei ':'Adicionei ')+novo.cod+'. Copie a página do próximo produto e cole aqui.');
+    renderXbzLinks();return;
+  }
+  var img=Array.from(e.clipboardData.items||[]).find(function(i){return/^image\//.test(i.type);});
+  if(img){
+    var alvo=_xbzLista.findIndex(function(x){return!x.foto;});if(alvo<0)return;
+    e.preventDefault();_xbzLerFoto(img.getAsFile(),alvo);return;
+  }
+  if(/C[óo]digo[\s\S]*SKU/i.test(texto)){e.preventDefault();_xbzMsg('Isso é a lista de produtos. No Minha XBZ, abra o produto, copie a página dele (Ctrl+A e Ctrl+C) e cole aqui.',true);}
+});
 
 // ── Logo do cliente ──
 function handleXbzLogo(e){
@@ -3895,7 +3958,7 @@ function _xbzLogoCss(m){
 }
 function xbzMockHtml(x,logo,i){
   return'<div class="xbz-palco"'+(i!=null?' data-i="'+i+'"':'')+'>'+
-    (x.foto?'<img class="xbz-foto" referrerpolicy="no-referrer" src="'+escHtml(x.foto)+'" alt="">':'<div class="xbz-sem-foto">Sem foto</div>')+
+    (x.foto?'<img class="xbz-foto" referrerpolicy="no-referrer" src="'+escHtml(x.foto)+'" alt=""'+(i!=null?' onerror="xbzFotoFalhou('+i+')"':'')+'>':'<div class="xbz-sem-foto">Sem foto</div>')+
     (logo&&x.foto&&x.mock?'<img class="xbz-logo" draggable="false" src="'+escHtml(logo)+'" alt="" style="'+_xbzLogoCss(x.mock)+'">':'')+
   '</div>';
 }
@@ -3920,6 +3983,7 @@ function renderXbzLinks(){
         '<label class="lbl">Produto</label><input data-c="nome"'+set+' value="'+escHtml(x.nome)+'">'+
         '<div style="font-size:11px;color:rgba(255,255,255,.45);margin:5px 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+
           (x.cod?'Cód. '+escHtml(x.cod):'')+sit+(/^https?:\/\//i.test(x.link)?'<a href="'+escHtml(x.link)+'" target="_blank" rel="noopener" style="color:var(--brand-l)">Abrir na XBZ</a>':'')+'</div>'+
+        (x.gravacao?'<div style="font-size:12px;color:rgba(255,255,255,.65);margin-bottom:8px">Área de gravação: '+escHtml(x.gravacao)+'</div>':'')+
         (x.vars.length>1?'<label class="lbl">Variação</label><select style="margin-bottom:8px" data-i="'+i+'" onchange="xbzVariante(this)">'+x.vars.map(function(v,k){return'<option value="'+k+'"'+(k===x.vi?' selected':'')+'>'+escHtml(v.nome)+(v.disp&&v.disp!=='SIM'?' (indisponível)':'')+'</option>';}).join('')+'</select>':'')+
         '<div class="g2">'+
           '<div class="xbz-custo"><label class="lbl">Preço original (R$)</label><input type="number" min="0" step="0.01" data-c="custo"'+set+' value="'+escHtml(x.custo)+'">'+(x.data?'<div style="font-size:11px;color:rgba(255,255,255,.45);margin-top:3px">Preço e disponibilidade de '+fmtDt(x.data)+'</div>':'')+'</div>'+
@@ -3936,6 +4000,7 @@ function renderXbzLinks(){
 function _xbzConta(x){
   var q=parseFloat(x.qty)||0,p=parseFloat(x.price)||0,c=parseFloat(x.custo)||0,s='';
   if(x.estoque!==''&&q>Number(x.estoque))s+='<span style="color:var(--red)">Quantidade maior que o estoque da XBZ.</span> ';
+  if(x.minimo&&q<x.minimo)s+='<span style="color:#f59e0b">Abaixo do pedido mínimo da XBZ ('+x.minimo+'). O custo pode subir.</span> ';
   if(p>0){
     s+='Total: <b>'+fmt(p*q)+'</b>';
     if(c>0)s+='<span class="xbz-custo"> · Margem: <b>'+fmtPct((p-c)/p*100)+'</b> (sem gravação e frete)</span>';
@@ -3952,11 +4017,19 @@ function xbzSet(el){
 function _xbzAtualizarLogo(i){
   var l=document.querySelector('.xbz-palco[data-i="'+i+'"] .xbz-logo');if(l)l.style.cssText=_xbzLogoCss(_xbzLista[i].mock);
 }
+function xbzFotoFalhou(i){
+  var x=_xbzLista[i];if(!x||!x.foto)return;
+  x.foto='';x.aviso='A foto não abriu fora do site da XBZ. Botão direito nela, "Copiar imagem", e cole aqui com Ctrl+V.';renderXbzLinks();
+}
 function xbzVariante(el){var x=_xbzLista[+el.getAttribute('data-i')];x.vi=+el.value;_xbzAplicarVariante(x);renderXbzLinks();}
 function handleXbzFoto(e,i){
-  var file=e.target.files[0];if(!file)return;
+  var file=e.target.files[0];if(file)_xbzLerFoto(file,i);
+}
+function _xbzLerFoto(file,i){
   var r=new FileReader();
-  r.onload=function(ev){comprimirImagem(ev.target.result,700,0.75,function(f){_xbzLista[i].foto=f;renderXbzLinks();});};
+  r.onload=function(ev){comprimirImagem(ev.target.result,700,0.75,function(f){
+    var x=_xbzLista[i];x.foto=f;if(/^Não veio na cópia: foto\./.test(x.aviso))x.aviso='';renderXbzLinks();
+  });};
   r.readAsDataURL(file);
 }
 // Arrastar o logo (mouse e toque)
@@ -4029,7 +4102,7 @@ async function aplicarXbzLinks(){
       s('desc',nome);s('qty',x.qty||1);s('price',parseFloat(x.price)>0?Number(x.price).toFixed(2):'');
       tr.querySelector('[data-f="price"]').setAttribute('data-price-auto','0');// o preço é decisão da pessoa
       tr.setAttribute('data-custo',parseFloat(x.custo)||0);
-      vincularXbz(tr,{cod:x.cod,link:x.link,foto:x.foto,custo:x.custo,estoque:x.estoque,disp:x.disp,data:x.data,mock:x.mock});
+      vincularXbz(tr,{cod:x.cod,link:x.link,foto:x.foto,custo:x.custo,estoque:x.estoque,disp:x.disp,data:x.data,minimo:x.minimo,gravacao:x.gravacao,mock:x.mock});
     });
     recalc();closeXbzLinksModal();
     _histOpOk('✅ Produtos no orçamento. Falta só conferir os preços de venda.');
