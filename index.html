@@ -3044,6 +3044,13 @@ function calcularPrecoComAtacado(produto,quantidade){
   if(!nivelAplicavel)return base;
   return base*(1-nivelAplicavel.desconto/100);
 }
+// Preço de produto sem cor e tamanho, o mesmo no orçamento e na Venda Rápida: primeiro o desconto por quantidade (%);
+// sem ele, o preço de atacado a partir da quantidade mínima, se a troca automática estiver ligada em Minha Empresa.
+function precoSemVariacao(p,qtd,tabela){
+  var preco=calcularPrecoComAtacado(p,qtd),at=parseFloat(p.atacado)||0;
+  if(!(at>0)||preco!==((p&&p.varejo)||0))return preco;
+  return tabela==='atacado'||(getCfg().autoPrecoAtacado&&qtd>=p.minAtacado)?at:preco;
+}
 // ── Preço por quantidade em reais (produtos com cor e tamanho) ──
 // faixasPreco: [{de:1,preco:null,tams:{EXG:79.9}}, ...]. Cada faixa vai até a próxima; preço vazio = ainda não preenchido.
 // Produto que só tem o desconto em % (atacadoNiveis) é lido como faixas, sem mudar o cadastro.
@@ -3095,17 +3102,19 @@ function precoPorQuantidade(destino){
     var e=_campoLinha(l.tr,'price');if(e.getAttribute('data-price-auto')!=='1')return;
     e.value=Number(atacado?getPrecoEfetivoVariacao(l.produto,l.variacao,'atacado'):precoNaFaixa(l.produto,l.variacao,tot[l.produto.id]).preco).toFixed(2);
   });
+  if(destino==='venda'){var prods=getProdutos();_linhasVenda('venda').forEach(function(tr){precoLinhaSemVariacao(tr,prods,'varejo');});}
+}
+// Produto sem cor e tamanho: nome exato e quantidade da própria linha, só com o preço ainda automático
+function precoLinhaSemVariacao(tr,prods,tabela){
+  var e=_campoLinha(tr,'price'),nome=_campoLinha(tr,'desc').value;if(!nome||e.getAttribute('data-price-auto')!=='1')return;
+  var p=prods.find(function(x){return x.nome===nome;});
+  if(p&&!(p.variacoes&&p.variacoes.length))e.value=precoSemVariacao(p,parseFloat(_campoLinha(tr,'qty').value)||0,tabela).toFixed(2);
 }
 // Preenche o Preço sozinho quando a Descrição bate com um produto cadastrado, só enquanto o campo
 // Preço não tiver sido editado à mão. Produto sem variação: nome exato e quantidade da própria linha.
 function autoPrecoItem(id){
   var tr=ge('r'+id);if(!tr)return;
-  var precoInput=tr.querySelector('[data-f="price"]');
-  if(precoInput&&precoInput.getAttribute('data-price-auto')==='1'){
-    var desc=tr.querySelector('[data-f="desc"]').value;
-    var prod=getProdutos().find(function(p){return p.nome===desc;});
-    if(prod&&!(prod.variacoes&&prod.variacoes.length))precoInput.value=calcularPrecoComAtacado(prod,parseFloat(tr.querySelector('[data-f="qty"]').value)||0).toFixed(2);
-  }
+  precoLinhaSemVariacao(tr,getProdutos(),val('tipo-preco')||'varejo');
   precoPorQuantidade('orcamento');// a quantidade desta linha muda a faixa das outras
 }
 function removeItem(id){var r=ge('r'+id);if(r)r.remove();precoPorQuantidade('orcamento');recalc();}
@@ -7835,8 +7844,7 @@ function addVendaRapidaItem(nome,qty,price,custo){
   nomeInput.addEventListener('change',function(){
     var prods=getProdutos(),priceInput=tr.querySelector('[data-f="price"]');
     var prod=prods.find(function(p){return p.nome===nomeInput.value;}),a=resolverProdutoEVariacaoPorDescricao(nomeInput.value,prods);
-    if(!priceInput.value&&a.produto&&(a.produto.variacoes||[]).length)priceInput.setAttribute('data-price-auto','1');
-    else if(prod&&!priceInput.value)priceInput.value=Number(prod.varejo).toFixed(2);
+    if(!priceInput.value&&(prod||(a.produto&&(a.produto.variacoes||[]).length)))priceInput.setAttribute('data-price-auto','1');
     precoPorQuantidade('venda');calcularVendaRapida();
   });
   calcularVendaRapida();
@@ -12012,34 +12020,6 @@ function autoExpirarOrcamentos(){
   return alterados;
 }
 
-/* ── 5. AUTO-PREÇO ATACADO POR QUANTIDADE ── */
-function verificarPrecoAtacado(itemRow){
-  var cfg=getCfg();
-  if(!cfg.autoPrecoAtacado)return;
-  var desc=itemRow.querySelector('[data-f="desc"]');
-  var qtyEl=itemRow.querySelector('[data-f="qty"]');
-  var priceEl=itemRow.querySelector('[data-f="price"]');
-  if(!desc||!qtyEl||!priceEl)return;
-  var nomeProd=desc.value.trim();
-  var qty=parseFloat(qtyEl.value)||0;
-  var prods=getProdutos();
-  var prod=prods.find(function(p){return p.nome===nomeProd;});
-  if(!prod||(prod.variacoes&&prod.variacoes.length))return;// roupa segue as faixas do cadastro
-  var tipoAtual=val('tipo-preco')||'varejo';
-  var precoAtual=parseFloat(priceEl.value)||0;
-  if(qty>=prod.minAtacado&&precoAtual===prod.varejo&&tipoAtual==='varejo'){
-    priceEl.value=Number(prod.atacado).toFixed(2);
-    priceEl.style.background='#dcfce7';
-    priceEl.title='Preço trocado para atacado automaticamente ('+qty+' un ≥ mín. '+prod.minAtacado+')';
-    setTimeout(function(){priceEl.style.background='';},2000);
-    recalc();
-  } else if(qty<prod.minAtacado&&precoAtual===prod.atacado){
-    priceEl.value=Number(prod.varejo).toFixed(2);
-    priceEl.title='';
-    recalc();
-  }
-}
-
 /* ── 6. AUTO-PRAZO POR CATEGORIA ── */
 function calcularPrazoAutomatico(){
   var cfg=getCfg();
@@ -12156,17 +12136,6 @@ async function exportarRelatorioSemanal(){
 
 /* ── 8. AUTO-OS AO APROVAR ── */
 // já integrado no updateHistStatus — verifica cfg.autoOS
-
-/* ── 9. GATILHO DE QUANTIDADE PARA ATACADO (evento) ── */
-// Hook nos inputs de quantidade
-document.addEventListener('input',function(e){
-  if(e.target&&e.target.getAttribute('data-f')==='qty'){
-    var cfg=getCfg();
-    if(!cfg.autoPrecoAtacado)return;
-    var row=e.target.closest('tr');
-    if(row)verificarPrecoAtacado(row);
-  }
-});
 
 /* ── 10. BOTÃO RELATÓRIO SEMANAL MANUAL NO DASHBOARD ── */
 function abrirRelatorioSemanal(){gerarRelatorioSemanal();}

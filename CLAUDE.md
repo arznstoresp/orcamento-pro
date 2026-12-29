@@ -78,7 +78,8 @@ Integrações externas são opcionais e não substituem o `localStorage`:
 - Achar variação sempre por `acharVariacao`/`obterVariacao` (ignoram acento, maiúscula e modelo Adulto/Plus Size); custo por `custoVariacao`.
 - Preço por quantidade em reais: `faixasPreco` ([{de,preco,tams}]), só em produto com grade. `precoPorQuantidade(destino)` soma todas as cores e tamanhos
   do produto no pedido e acerta as linhas com `data-price-auto="1"`; preço digitado ou já salvo não muda. Faixa vazia usa o preço do cadastro e avisa.
-  Canecas e demais produtos seguem com `atacadoNiveis` (%), por linha.
+  Canecas e demais produtos seguem por linha com `precoSemVariacao`: `atacadoNiveis` (%) e, sem ele, `atacado` a partir de `minAtacado`.
+  A regra é a mesma no orçamento e na Venda Rápida.
 - `nomesAntigos` no produto liga ao cadastro único as vendas e notas feitas com o nome antigo.
 - A nota de compra atualiza o custo daquele tamanho; venda já salva mantém o custo dela.
 - Venda de roupa sem tamanho escrito não baixa estoque: fica `_tamanhosPendentes` até a pessoa informar.
