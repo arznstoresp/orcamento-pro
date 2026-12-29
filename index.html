@@ -11556,7 +11556,7 @@ function checkLinkPublico(){
     var h=limpo(JSON.parse(decodeURIComponent(escape(atob(orc.replace(/ /g,'+')))))),cfg=h.cfg||{};
     var items=h.items||[],sub=items.reduce(function(a,x){return a+calcItemSub(x);},0);
     var dv=sub*(parseFloat(h.descGeral)||0)/100,frete=parseFloat(h.frete)||0,total=sub-dv+frete;
-    document.body.innerHTML='<div style="max-width:820px;margin:0 auto;padding:20px;font-family:Segoe UI,sans-serif;background:#F4F4F4;min-height:100vh"><div style="background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.1)">'+
+    document.body.innerHTML='<div style="max-width:820px;margin:0 auto;padding:20px;font-family:Segoe UI,sans-serif;background:#F4F4F4;min-height:100vh"><div style="background:#fff;color:#222;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.1)">'+
       '<div style="background:#111;padding:22px 28px;display:flex;justify-content:space-between;align-items:flex-start;border-bottom:4px solid #FF6B00">'+
         '<div><div style="font-size:19px;font-weight:700;color:#fff">'+(cfg.nome||'Empresa')+'</div>'+
         (cfg.slogan?'<div style="font-size:10px;color:rgba(255,255,255,.4);font-style:italic">'+cfg.slogan+'</div>':'')+
