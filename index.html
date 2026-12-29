@@ -11102,6 +11102,7 @@ var PV_FAIXAS=[1,50,100,300,500,1000];
 var PV_PROCESSOS=[
   {id:'dtft',nome:'DTF Têxtil',tipo:'area',dica:'Para camisetas, ecobags e outros tecidos.'},
   {id:'dtfuv',nome:'DTF UV',tipo:'area',dica:'Para copos, garrafas, cadernos e outras superfícies rígidas.'},
+  {id:'subl',nome:'Sublimação',tipo:'subl',dica:'Para canecas e outras peças que você mesmo sublima. São os mesmos custos da caneca em Produção própria: mudou aqui, muda lá.'},
   {id:'coco',nome:'Coconut Ice (terceirizado)',tipo:'peca',dica:'Uma linha para cada tipo de gravação, com o valor por peça em cada quantidade.'}
 ];
 function getPersValores(){try{var v=JSON.parse(localStorage.getItem('orcpro_pers_valores')||'null');if(v&&typeof v==='object')return v;}catch(e){}return{};}
@@ -11118,7 +11119,7 @@ function pvLinhaOk(id,l){
   return PV_FAIXAS.some(function(f){return pvNum((l.precos||{})[f])>0;});
 }
 function pvLinhasProntas(id){return pvLer(id).linhas.filter(function(l){return pvLinhaOk(id,l);});}
-function pvPronto(id){return pvLinhasProntas(id).length>0;}
+function pvPronto(id){if(pvDef(id).tipo==='subl')return sublConsumiveis(sublLer())>0;return pvLinhasProntas(id).length>0;}
 function pvNomeLinha(l){return l.nome||(l.por==='metro'?'Metro':l.por==='folha'?'Folha':'Sem nome');}
 function pvGravar(id,v,redesenha){
   var t=getPersValores();t[id]=v;savePersValores(t);
@@ -11149,6 +11150,44 @@ function pvEstado(id){
   var e=ge('pv-'+id+'-estado');if(!e)return;var ok=pvPronto(id);
   e.className='badge '+(ok?'bo':'by');e.textContent=ok?'Pronto para usar':'Falta preencher';
 }
+// ── Sublimação: os custos ficam em orcpro_ct_config, os mesmos do modo Canecas da Produção própria ──
+var SUBL_CAMPOS=[
+  ['Material por peça',[['custoPapel','Papel (R$)'],['custoTinta','Tinta (R$)'],['custoFita','Fita térmica (R$)'],['perdaCanecas','Perda (%)']]],
+  ['Mão de obra',[['valorHora','Sua hora (R$)'],['tempoPrensagem','Prensa (min/peça)'],['tempoImpressao','Impressão (min/peça)'],['tempoAcabamento','Acabamento (min/peça)'],['tempoEmbalagem','Embalar (min/peça)'],['tempoArte','Arte (min/pedido)']]],
+  ['Embalagem por peça',[['embCaixinha','Caixinha (R$)'],['embProtecao','Proteção (R$)'],['embCartao','Cartão (R$)'],['embBrinde','Brinde (R$)']]]
+];
+var _sublMudou=false;
+function sublLer(){
+  var c=getConfigTecidos(),r={};
+  SUBL_CAMPOS.forEach(function(g){g[1].forEach(function(x){r[x[0]]=pvNum(c[x[0]]);});});
+  if(c.perdaCanecas==null)r.perdaCanecas=5;
+  var niveis=(c.atacadoNiveis||CT_ATACADO_PADRAO).filter(function(n){return n>0;});
+  r.semEmbalagemDesde=c.sublSemEmbalagemDesde!=null?pvNum(c.sublSemEmbalagemDesde):(niveis.length?Math.min.apply(null,niveis):0);
+  r.maquinas=c.sublMaquinas||MAQUINAS_PADRAO.map(function(m){return m.id;});
+  return r;
+}
+function sublConsumiveis(v){return v.custoPapel+v.custoTinta+v.custoFita;}
+function sublSalvar(campo,valor){var n={};n[campo]=pvNum(valor);saveConfigTecidos(Object.assign(getConfigTecidos(),n));_sublMudou=true;pvEstado('subl');}
+function sublSalvarMaquinas(){
+  var ids=Array.from(document.querySelectorAll('#pv-subl [data-maq]')).filter(function(c){return c.checked;}).map(function(c){return c.getAttribute('data-maq');});
+  saveConfigTecidos(Object.assign(getConfigTecidos(),{sublMaquinas:ids}));
+}
+function sublHtml(){
+  var v=sublLer(),maq=getMaquinarios();
+  function num(c,rot){return'<label>'+rot+'<input id="pv-subl-'+c+'" type="number" min="0" step="0.001" inputmode="decimal" value="'+v[c]+'" onchange="sublSalvar(\''+c+'\',this.value)"></label>';}
+  return SUBL_CAMPOS.map(function(g){return'<div class="pe-linha"><div class="ct-sub-titulo">'+g[0]+'</div><div class="pe-faixas">'+g[1].map(function(x){return num(x[0],x[1]);}).join('')+(g[0].indexOf('Embalagem')===0?num('semEmbalagemDesde','Sem embalagem a partir de (peças)').replace("sublSalvar('semEmbalagemDesde'","sublSalvar('sublSemEmbalagemDesde'"):'')+'</div></div>';}).join('')+
+    '<div class="pe-linha"><div class="ct-sub-titulo">Máquinas usadas (desgaste por peça)</div>'+(maq.length?maq.map(function(m){return'<label class="pe-check" style="padding:4px 0;font-size:13px"><input type="checkbox" data-maq="'+escHtml(m.id)+'"'+(v.maquinas.indexOf(m.id)>=0?' checked':'')+' onchange="sublSalvarMaquinas()"> '+escHtml(m.nome)+' · '+fmt(custoPorPecaMaquina(m))+'</label>';}).join(''):'<p class="pe-nota">Nenhuma máquina cadastrada em Maquinários.</p>')+'</div>';
+}
+// Custo de sublimar o pedido. A peça em branco já está no campo Custo do produto: aqui entra só a perda dela.
+function sublCusto(q,custoPeca){
+  var v=sublLer(),mat=sublConsumiveis(v),perda=(mat+custoPeca)*v.perdaCanecas/100;
+  var maq=getMaquinarios().filter(function(m){return v.maquinas.indexOf(m.id)>=0;}).reduce(function(a,m){return a+custoPorPecaMaquina(m);},0);
+  var mao=v.valorHora/60*(v.tempoPrensagem+v.tempoImpressao+v.tempoAcabamento+v.tempoEmbalagem+v.tempoArte/q);
+  var emb=v.embCaixinha+v.embProtecao+v.embCartao+v.embBrinde,av=[];
+  if(emb>0&&v.semEmbalagemDesde>0&&q>=v.semEmbalagemDesde){emb=0;av.push('Embalagem não incluída: você deixou sem embalagem a partir de '+v.semEmbalagemDesde+' peças. Dá para mudar em Meus valores.');}
+  var un=mat+perda+maq+mao+emb;
+  return{un:un,tot:un*q,avisos:av,det:[['material',mat],['perda de '+String(v.perdaCanecas).replace('.',',')+'% com a peça',perda],['mão de obra',mao],['máquinas',maq],['embalagem',emb]].filter(function(x){return x[1]>0;}).map(function(x){return x[0]+' '+fmt(x[1]);}).join(' + ')};
+}
 function peRenderValores(abrir){
   var alvo=ge('pe-val'),abertos={};
   alvo.querySelectorAll('details').forEach(function(d){abertos[d.id]=d.open;});
@@ -11156,9 +11195,10 @@ function peRenderValores(abrir){
   function num(rot,valor,chamada,ph){return'<label>'+rot+'<input type="number" min="0" step="0.01" inputmode="decimal" placeholder="'+(ph||'')+'" value="'+(valor==null?'':valor)+'" onchange="'+chamada+'"></label>';}
   alvo.innerHTML='<div class="info-box">Preencha quanto você paga em cada personalização. Salva sozinho, e a aba Calcular preço usa estes valores.</div>'+
   PV_PROCESSOS.map(function(p){
-    var v=pvLer(p.id),k='pv-'+p.id,area=p.tipo==='area',ab=p.id===abrir||(primeira?area||pvPronto(p.id):abertos[k]);
+    var v=pvLer(p.id),k='pv-'+p.id,area=p.tipo==='area',ab=p.id===abrir||(primeira?area:abertos[k]);
     function campo(c,rot,dica){return'<div><label class="lbl" for="'+k+'-'+c+'">'+rot+(dica?' <span class="lbl-hint">'+dica+'</span>':'')+'</label><input id="'+k+'-'+c+'" type="number" min="0" step="0.01" inputmode="decimal" value="'+(v[c]==null?'':v[c])+'" onchange="pvSalvar(\''+p.id+'\',\''+c+'\',this.value)"></div>';}
     var h='<details class="card pe-dobra" id="'+k+'"'+(ab?' open':'')+'><summary class="card-title">'+escHtml(p.nome)+' <span id="'+k+'-estado"></span></summary><p class="pe-nota">'+p.dica+'</p>';
+    if(p.tipo==='subl')return h+sublHtml()+'</details>';
     h+=v.linhas.map(function(l,i){
       var a="'"+p.id+"',"+i,m=l.por!=='folha',un=m?'m':'folhas';
       function cl(c){return'pvSalvarLinha('+a+',\''+c+'\',this.value)';}
@@ -11213,9 +11253,10 @@ function pvCompra(l,q,artes,esp){
 }
 // Custo da personalização no pedido inteiro. artes: [{l,a,n}] em cm, n = vezes por peça.
 // linhaId vazio = a opção mais barata. Devolve {tot,un,det,avisos,opcoes} ou {erro}
-function pvCusto(id,q,artes,linhaId){
+function pvCusto(id,q,artes,linhaId,custoPeca){
   var v=pvLer(id),av=[],tot=0,det='',ops=[],esp=pvNum(v.espaco),usada=null;
   if(!pvPronto(id))return{erro:'Preencha '+pvDef(id).nome+' na aba Meus valores para calcular.'};
+  if(pvDef(id).tipo==='subl')return sublCusto(q,custoPeca||0);
   if(pvDef(id).tipo==='peca'){
     var l=v.linhas.find(function(x){return x.id===linhaId;}),min=pvNum(v.minimo);
     if(!l||!pvLinhaOk(id,l))return{erro:'Escolha um tipo ou tamanho com valor preenchido.'};
@@ -11263,6 +11304,7 @@ function peOpts(){
   if(id==='manual')h='<label class="lbl mt" for="pe-pers-un">Valor cobrado por peça (R$)</label><input id="pe-pers-un" type="number" min="0" step="0.01" inputmode="decimal" oninput="peCalc()"><label class="lbl mt" for="pe-pers-fixo">Taxa fixa do pedido (R$) <span class="lbl-hint">opcional</span></label><input id="pe-pers-fixo" type="number" min="0" step="0.01" inputmode="decimal" oninput="peCalc()">';
   else if(id){
     if(!pvPronto(id))h='<div class="warn-box mt">Você ainda não preencheu os valores de '+escHtml(pvDef(id).nome)+'. <button type="button" class="btn btn-out btn-sm" onclick="peAba(\'val\',\''+id+'\')">Preencher agora</button></div>';
+    else if(id==='subl')h='<p class="pe-nota mt">Usa os seus custos de sublimação. <button type="button" class="btn btn-out btn-sm" onclick="peAba(\'val\',\'subl\')">Ver ou mudar</button></p>';
     else{
       var area=pvDef(id).tipo==='area',ls=pvLinhasProntas(id);
       if(!area||ls.length>1)h='<label class="lbl mt" for="pe-linha">'+(area?'Opção':'Tipo ou tamanho')+'</label><select id="pe-linha" onchange="peCalc()">'+(area?'<option value="">A mais barata</option>':'')+ls.map(function(l){return'<option value="'+l.id+'"'+(l.id===linha?' selected':'')+'>'+escHtml(pvNomeLinha(l))+'</option>';}).join('')+'</select>';
@@ -11295,7 +11337,7 @@ function peCalc(){
   else if(id==='manual'){
     var u=pvNum(val('pe-pers-un')),fx=pvNum(val('pe-pers-fixo'));
     r=u>0||fx>0?{tot:u*q+fx,un:u+fx/q,det:fmt(u)+' por peça'+(fx?' + taxa de '+fmt(fx):''),avisos:[]}:{erro:'Digite o valor cobrado pela personalização.'};
-  }else r=pvCusto(id,q,ge('pe-artes')?peLerArtes():[],val('pe-linha'));
+  }else r=pvCusto(id,q,ge('pe-artes')?peLerArtes():[],val('pe-linha'),cp);
   _peUlt=null;ge('pe-acoes').style.display='none';ge('pe-cat-msg').className='';ge('pe-cat-msg').textContent='';// botões fora do trecho redesenhado, para não perder o clique
   if(r.erro||!(cp+r.un+ex>0)){
     res.innerHTML='<div class="card-title">Resultado</div><p class="pe-nota">'+escHtml(r.erro||'Escolha o produto ou digite o custo para ver o preço de venda.')+'</p>';return;
@@ -11334,7 +11376,9 @@ function peAba(a,abrir){
   ['sim','val','det'].forEach(function(x){ge('pe-'+x).style.display=x===a?'block':'none';ge('pe-tb-'+x).className='btn btn-sm '+(x===a?'btn-brand':'btn-out');});
   if(a==='sim')peIniciar();
   if(a==='val')peRenderValores(abrir);
-  if(a==='det'){aplicarDtfDosMeusValores();calcularTecidos();}
+  if(a==='det'){
+    if(_sublMudou&&val('ct-tipo-produto')==='canecas'&&!val('ct-edit-id')){preencherCamposCanecasLembrados();setVal('ct-valor-hora',getConfigTecidos().valorHora||0);}
+    _sublMudou=false;aplicarDtfDosMeusValores();calcularTecidos();}
 }
 // A calculadora de produção própria começa com o DTF Têxtil de Meus valores e o acompanha até alguém digitar outro
 var _dtfAplicado=0,_dtfFrete=0;
