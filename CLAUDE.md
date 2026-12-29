@@ -103,6 +103,7 @@ Minha Empresa é dividida em seções `<details class="emp-sec">` fechadas, cada
 seção existente. Cópia e sincronização são só pela nuvem (Supabase) e por arquivo; o Google Drive foi retirado.
 
 Catálogos salvos no Gerador guardam a foto reduzida (`aliviarCatalogo`, até 1400 px, marca `base.leve`) e sem miniatura, refeita ao abrir.
+Os salvos antes disso ficam com a foto original (`base.inteira`), a pedido da pessoa: não reduzir.
 
 ## Modais: convenção de classe, não display
 
