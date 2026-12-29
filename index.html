@@ -1524,9 +1524,9 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
           <textarea id="cfg-categorias" oninput="autoSave()" placeholder="Ex:&#10;Camisetas&#10;Canecas&#10;Adesivos&#10;Chaveiros&#10;Brindes&#10;Impressão 3D" style="min-height:110px;white-space:pre-wrap"></textarea>
         </div>
           <div>
-            <label class="lbl">Prazo padrão por categoria (dias)</label>
-            <textarea id="cfg-prazo-cats" oninput="autoSave()" placeholder="Camisetas: 7&#10;Canecas: 5&#10;Adesivos: 3&#10;Impressão 3D: 10" style="min-height:80px;white-space:pre-wrap;font-size:12px"></textarea>
-            <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:4px">Calcula prazo automático baseado nos itens</div>
+            <label class="lbl">Prazo padrão por categoria (dias úteis)</label>
+            <textarea id="cfg-prazo-cats" oninput="autoSave()" placeholder="Uniformes: 7 a 15&#10;Canecas: 5&#10;Impressão 3D: 10" style="min-height:80px;white-space:pre-wrap;font-size:12px"></textarea>
+            <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:4px">Um prazo ou uma faixa por linha. Se o prazo do orçamento ficar vazio, vale o maior entre os itens.</div>
           </div>
         </div>
       </details>
@@ -12049,24 +12049,27 @@ function calcularPrazoAutomatico(){
     var parts=linha.split(':');
     if(parts.length>=2){
       var cat=parts[0].trim().toLowerCase();
-      var dias=parseInt(parts[1].trim())||0;
-      if(cat&&dias)mapPrazo[cat]=dias;
+      // "7" ou faixa "7 a 15" (também aceita "7 até 15" e "7-15")
+      var nums=(parts[1].match(/\d+/g)||[]).map(Number).filter(Boolean);
+      if(cat&&nums.length)mapPrazo[cat]={de:Math.min.apply(null,nums),ate:Math.max.apply(null,nums)};
     }
   });
   if(!Object.keys(mapPrazo).length)return null;
   var items=getItems();
-  var maxDias=0;
+  var maior=null;
+  // com itens de categorias diferentes vale o prazo que termina mais tarde
+  function considerar(cat){
+    var p=mapPrazo[String(cat||'').trim().toLowerCase()];
+    if(p&&(!maior||p.ate>maior.ate||(p.ate===maior.ate&&p.de>maior.de)))maior=p;
+  }
   items.forEach(function(it){
-    var cat=(it.cat||'').toLowerCase();
-    if(mapPrazo[cat]&&mapPrazo[cat]>maxDias)maxDias=mapPrazo[cat];
+    considerar(it.cat);
     // tentar pela categoria do produto cadastrado
     var prod=getProdutos().find(function(p){return p.nome===it.desc;});
-    if(prod&&prod.cat){
-      var catProd=(prod.cat||'').toLowerCase();
-      if(mapPrazo[catProd]&&mapPrazo[catProd]>maxDias)maxDias=mapPrazo[catProd];
-    }
+    if(prod)considerar(prod.cat);
   });
-  return maxDias>0?maxDias+' dias úteis após aprovação':null;
+  if(!maior)return null;
+  return(maior.de<maior.ate?maior.de+' a ':'')+maior.ate+(maior.ate===1?' dia útil':' dias úteis')+' após a aprovação da arte e confirmação do pagamento';
 }
 
 /* ── 7. RELATÓRIO SEMANAL ── */

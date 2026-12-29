@@ -99,6 +99,10 @@ criar `<div id="view-nomedatela">`, botão `<button class="nb" id="nb-nomedatela
 O menu tem 12 itens. Tela de uso menos frequente não ganha botão no menu: entra em `TELA_PAI` (qual item acende)
 e `ABAS_TELA` (abas no topo da tela). Máquinas é uma aba da Precificação e a DRE fica dentro de Resultado (`view-mei`).
 
+Prazo por categoria (`cfg.prazoCats`, "Categoria: 7" ou "Categoria: 7 a 15", dias úteis): só entra ao salvar com o prazo vazio, e vale o que termina
+mais tarde entre os itens (`calcularPrazoAutomatico`). A categoria do produto precisa estar na lista de Minha Empresa. `'Canecas'` é usada no código
+(custo da sublimação): não renomear nem dar essa categoria a insumo.
+
 Minha Empresa é dividida em seções `<details class="emp-sec">` fechadas, cada uma com uma linha de resumo (`resumosEmpresa()`). Campo novo entra numa
 seção existente. Cópia e sincronização são só pela nuvem (Supabase) e por arquivo; o Google Drive foi retirado.
 
