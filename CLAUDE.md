@@ -38,7 +38,6 @@ usuário). **Nunca chamar `localStorage.setItem` diretamente** para dados de
 entidade — sempre passar por `gravarSeguro`.
 
 Integrações externas são opcionais e não substituem o `localStorage`:
-- **Google Drive API** (OAuth via Google Identity Services) — backup/sync manual do JSON.
 - **ViaCEP** — autocompletar endereço a partir do CEP.
 - O app deve continuar funcionando 100% offline sem essas integrações.
 
@@ -100,6 +99,11 @@ criar `<div id="view-nomedatela">`, botão `<button class="nb" id="nb-nomedatela
 O menu tem 12 itens. Tela de uso menos frequente não ganha botão no menu: entra em `TELA_PAI` (qual item acende)
 e `ABAS_TELA` (abas no topo da tela). Máquinas é uma aba da Precificação e a DRE fica dentro de Resultado (`view-mei`).
 
+Minha Empresa é dividida em seções `<details class="emp-sec">` fechadas, cada uma com uma linha de resumo (`resumosEmpresa()`). Campo novo entra numa
+seção existente. Cópia e sincronização são só pela nuvem (Supabase) e por arquivo; o Google Drive foi retirado.
+
+Catálogos salvos no Gerador guardam a foto reduzida (`aliviarCatalogo`, até 1400 px, marca `base.leve`) e sem miniatura, refeita ao abrir.
+
 ## Modais: convenção de classe, não display
 
 Modais usam `className` em vez de `style.display`:
@@ -144,4 +148,4 @@ barreira de segurança real, é UX para não confundir usuários com menos permi
 - Não há testes automatizados nem linter configurado neste repo — validar
   manualmente abrindo o `index.html` no navegador.
 - Não introduzir dependências novas sem necessidade clara; o app hoje só
-  carrega duas libs externas via CDN (`xlsx.js` e Google Identity Services).
+  carrega uma lib externa via CDN (`xlsx.js`).

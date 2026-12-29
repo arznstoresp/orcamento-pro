@@ -1999,6 +1999,21 @@ function dadosParaSalvar(){
   d.products.forEach(function(p){ if(p.base&&p.base.img){ p.img=""; p.prev=""; } });
   return d;
 }
+/* Na biblioteca e na nuvem a foto fica com até 1400 px, sem a miniatura (refeita ao abrir). O que está na tela não muda.
+   base.leve marca a foto já reduzida, para não perder qualidade a cada vez que o catálogo é salvo. */
+async function aliviarCatalogo(d){
+  for(var i=0;i<d.products.length;i++){
+    var p=d.products[i], b=p.base;
+    if(!b&&/^data:/.test(p.img||"")){ b=p.base={img:p.img,prev:p.prev,iw:p.iw||1,ih:p.ih||1}; } // catálogo antigo: só a foto pronta
+    if(!b||!/^data:/.test(b.img||"")) continue;
+    p.img=""; p.prev="";
+    if(!b.leve){
+      try{ var im=await loadImg(b.img), v=scaled(im,1400,0.85); if(v.url.length<b.img.length*0.9){ b.img=v.url; b.iw=v.w; b.ih=v.h; } b.leve=1; }catch(e){ console.warn("[foto]",e); continue; }
+    }
+    b.prev="";
+  }
+  return d;
+}
 async function aplicarCatalogo(d,nome){
   d=JSON.parse(JSON.stringify(d)); delete d._name; delete d._exportedAt;
   if(!Array.isArray(d.products)) throw new Error("arquivo sem produtos");
@@ -2013,6 +2028,9 @@ async function aplicarCatalogo(d,nome){
     if(!p.base&&p.img) p.base={img:p.img,prev:p.prev||p.img,iw:p.iw||1,ih:p.ih||1};
     return newProduct(Object.assign(p,{id:undefined,open:false}));
   });
+  for(var j=0;j<S.products.length;j++){ // foto guardada sem a miniatura
+    var bj=S.products[j].base; if(bj&&!bj.prev&&/^data:/.test(bj.img||"")){ try{ bj.prev=scaled(await loadImg(bj.img),1000,0.9).url; }catch(e){ bj.prev=bj.img; } }
+  }
   logoBruto=""; preencherCampos(); saveSettings(); renderList(); schedule();
   for(var i=0;i<S.products.length;i++){
     var p=S.products[i], b=p.base; if(!b||!b.img) continue;
@@ -2103,10 +2121,11 @@ function preencherCampos(){
   }
   function salvar(){
     var nome=((document.getElementById("libNome")||{}).value||"").trim()||nomeSugerido();
-    todos().then(function(l){
+    todos().then(async function(l){
       var igual=l.find(function(r){ return (r.nome||"").toLowerCase()===nome.toLowerCase(); });
       if(igual&&!window.confirm('Já existe "'+nome+'". Substituir pela versão atual?')) return;
-      var dados=dadosParaSalvar();
+      msg("Salvando…");
+      var dados=await aliviarCatalogo(dadosParaSalvar());
       return gravar({id:igual?igual.id:"c"+Date.now()+Math.floor(Math.random()*1000),nome:nome,salvoEm:new Date().toISOString(),dados:dados}).then(function(){ msg('"'+nome+'" salvo.'); depois(); });
     }).catch(function(e){ msg("Não consegui salvar: "+(e&&e.message||e),true); });
   }
@@ -2202,6 +2221,18 @@ function preencherCampos(){
       msg("Não consegui sincronizar agora ("+(e&&e.message||e)+"). Seus catálogos continuam salvos neste aparelho.",true);
     }finally{ sincronizando=false; }
   }
+  /* catálogos salvos antes: reduz as fotos uma vez. Soma 1 ms em salvoEm para a versão leve valer nos outros aparelhos, sem mudar a data mostrada */
+  function pesado(r){ return ((r.dados&&r.dados.products)||[]).some(function(p){ var b=p.base; return b?/^data:/.test(b.img||"")&&(!b.leve||!!b.prev):/^data:/.test(p.img||""); }); }
+  async function aliviarSalvos(){
+    var l=(await todos()).filter(pesado), n=0;
+    for(var i=0;i<l.length;i++){
+      var r=l[i], d=await aliviarCatalogo(JSON.parse(JSON.stringify(r.dados))), atual=(await todos()).find(function(x){ return x.id===r.id; });
+      if(!atual||atual.salvoEm!==r.salvoEm||pesado({dados:d})) continue; // mudou enquanto reduzia, ou foto que não abriu
+      await gravar(Object.assign({},r,{dados:d,salvoEm:new Date(new Date(r.salvoEm).getTime()+1).toISOString()})); n++;
+    }
+    if(n) await sincronizar();
+    return n;
+  }
   var bsync=document.getElementById("libSyncBtn"); if(bsync) bsync.addEventListener("click",function(){ sincronizar(true); });
   var bs=document.getElementById("libSalvar"); if(bs) bs.addEventListener("click",salvar);
   var bb=document.getElementById("libBusca"); if(bb) bb.addEventListener("input",render);
@@ -2213,7 +2244,7 @@ function preencherCampos(){
       if(!d||!Array.isArray(d.products)) continue;
       try{ await gravar({id:"c"+Date.now()+Math.floor(Math.random()*1000),nome:d._name||"Rascunho "+n,salvoEm:new Date().toISOString(),dados:d}); localStorage.removeItem(k); }catch(e){ console.warn("[rascunho]",e); }
     }
-    render(); setTimeout(sincronizar,1500);
+    render(); setTimeout(function(){ sincronizar().then(aliviarSalvos).catch(function(e){ console.warn("[fotos]",e); }); },1500);
   })();
 })();
 

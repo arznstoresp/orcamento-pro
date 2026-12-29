@@ -23,7 +23,6 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -78,6 +77,9 @@ details.ct-sec>summary::-webkit-details-marker{display:none}
 details.ct-sec>summary::after{content:'▸';margin-left:auto;font-size:13px;color:rgba(255,255,255,.4);transition:transform .15s}
 details.ct-sec[open]>summary{margin-bottom:14px}
 details.ct-sec[open]>summary::after{transform:rotate(90deg)}
+.emp-sec>summary{flex-wrap:nowrap;font-size:14px;letter-spacing:0;text-transform:none;color:#F0F0F5}
+#saved-badge{position:fixed;right:16px;bottom:84px;z-index:60}
+.emp-tit{min-width:0}.emp-tit small{display:block;font-size:12px;font-weight:400;color:rgba(255,255,255,.55);margin-top:3px}
 /* Precificação: abas, meus valores e resultado */
 .pe-topo{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .pe-tabs{display:flex;gap:6px;flex-wrap:wrap}
@@ -616,7 +618,6 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
       <input id="busca-global" type="search" placeholder="🔍 Buscar em tudo" aria-label="Buscar em tudo" name="busca-global-orcpro" data-protegido-autofill="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="buscarGlobal()" onblur="setTimeout(function(){var r=ge('busca-global-resultados');if(r)r.style.display='none';},200)" onfocus="if(val('busca-global'))buscarGlobal()" style="width:180px;font-size:13px;padding:8px 12px">
       <div id="busca-global-resultados" style="display:none;position:absolute;top:100%;right:0;margin-top:6px;width:340px;max-width:88vw;max-height:60vh;overflow-y:auto;background:var(--dark-surface);border:1px solid var(--dark-border2);border-radius:10px;box-shadow:0 8px 32px rgba(0,0,0,.5);z-index:200"></div>
     </div>
-    <span id="sync-indicator" style="display:none;font-size:11px;font-weight:600;margin-left:8px;white-space:nowrap"></span>
   </div>
 
   <div class="content">
@@ -1438,8 +1439,28 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
 
     <!-- CONFIG -->
     <div id="view-config" style="display:none;min-height:100%">
-      <div class="card">
-        <div class="card-title">Logotipo <span class="saved-badge" id="saved-badge">✓ Salvo</span></div>
+      <p style="font-size:13px;color:rgba(255,255,255,.55);margin-bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">Toque em uma seção para abrir. O que você muda é salvo sozinho. <span class="saved-badge" id="saved-badge">✓ Salvo</span></p>
+
+      <details class="card ct-sec emp-sec" id="emp-dados">
+        <summary class="card-title"><span class="emp-tit">🏢 Empresa e logo<small id="emp-dados-resumo">Nome, contato, endereço e logotipo</small></span></summary>
+        <div class="g2">
+          <div><label class="lbl">Nome *</label><input id="cfg-nome" placeholder="Empresa Ltda." oninput="autoSave()"></div>
+          <div><label class="lbl">CNPJ / CPF</label><input id="cfg-cnpj" oninput="maskCpfCnpj(this);autoSave()" maxlength="18" placeholder="00.000.000/0001-00"></div>
+        </div>
+        <div class="g2 mt">
+          <div><label class="lbl">Inscrição Estadual <span class="lbl-hint">— sua, para emitir NF-e</span></label><input id="cfg-ie" oninput="autoSave()" placeholder="000.000.000.000"></div>
+          <div><label class="lbl">Telefone</label><input id="cfg-tel" oninput="maskPhone(this);autoSave()" maxlength="15" placeholder="(11) 99999-0000"></div>
+        </div>
+        <div class="g2 mt">
+          <div><label class="lbl">E-mail</label><input id="cfg-email" type="email" oninput="autoSave()" placeholder="contato@empresa.com"></div>
+          <div><label class="lbl">Website / Instagram</label><input id="cfg-site" oninput="autoSave()" placeholder="@empresa"></div>
+        </div>
+        <div class="g2 mt">
+          <div><label class="lbl">Cidade — Estado</label><input id="cfg-cidade" oninput="autoSave()" placeholder="São Paulo — SP"></div>
+          <div><label class="lbl">Endereço</label><input id="cfg-end" oninput="autoSave()" placeholder="Rua, número, bairro, CEP"></div>
+        </div>
+        <div class="mt"><label class="lbl">Slogan / subtítulo</label><input id="cfg-slogan" oninput="autoSave()" placeholder="Ex: Produtos personalizados com qualidade"></div>
+        <div class="mt">
         <div class="g2">
           <div>
             <label class="lbl">Upload (PNG/JPG/SVG)</label>
@@ -1458,34 +1479,31 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
             </div>
           </div>
         </div>
-      </div>
+        </div>
+      </details>
 
-      <div class="card">
-        <div class="card-title">Dados da Empresa</div>
-        <div class="g2">
-          <div><label class="lbl">Nome *</label><input id="cfg-nome" placeholder="Empresa Ltda." oninput="autoSave()"></div>
-          <div><label class="lbl">CNPJ / CPF</label><input id="cfg-cnpj" oninput="maskCpfCnpj(this);autoSave()" maxlength="18" placeholder="00.000.000/0001-00"></div>
-        </div>
-        <div class="g2 mt">
-          <div><label class="lbl">Inscrição Estadual <span class="lbl-hint">— sua, para emitir NF-e</span></label><input id="cfg-ie" oninput="autoSave()" placeholder="000.000.000.000"></div>
-          <div><label class="lbl">Telefone</label><input id="cfg-tel" oninput="maskPhone(this);autoSave()" maxlength="15" placeholder="(11) 99999-0000"></div>
-        </div>
-        <div class="g2 mt">
-          <div><label class="lbl">E-mail</label><input id="cfg-email" type="email" oninput="autoSave()" placeholder="contato@empresa.com"></div>
-          <div><label class="lbl">Website / Instagram</label><input id="cfg-site" oninput="autoSave()" placeholder="@empresa"></div>
-        </div>
-        <div class="g2 mt">
-          <div><label class="lbl">Cidade — Estado</label><input id="cfg-cidade" oninput="autoSave()" placeholder="São Paulo — SP"></div>
-        </div>
-        <div class="mt"><label class="lbl">Endereço</label><input id="cfg-end" oninput="autoSave()" placeholder="Rua, número, bairro, CEP"></div>
-        <div class="mt"><label class="lbl">Slogan / subtítulo</label><input id="cfg-slogan" oninput="autoSave()" placeholder="Ex: Produtos personalizados com qualidade"></div>
-        <div class="mt"><label class="lbl">Observações padrão</label><textarea id="cfg-obs" oninput="autoSave()" placeholder="Aparece em todos os orçamentos..."></textarea></div>
+      <details class="card ct-sec emp-sec" id="emp-textos">
+        <summary class="card-title"><span class="emp-tit">📝 Textos do orçamento e PIX<small id="emp-textos-resumo">Observações, termos, dados bancários e numeração</small></span></summary>
+        <div><label class="lbl">Observações padrão</label><textarea id="cfg-obs" oninput="autoSave()" placeholder="Aparece em todos os orçamentos..."></textarea></div>
         <div class="mt"><label class="lbl">Termos e Condições padrão</label><textarea id="cfg-termos" oninput="autoSave()" placeholder="1. Preços válidos pelo período indicado.&#10;2. ..." style="min-height:80px;white-space:pre-wrap"></textarea></div>
         <div class="mt"><label class="lbl">Dados bancários / PIX</label><textarea id="cfg-banco" oninput="autoSave()" placeholder="PIX: email@email.com&#10;Favorecido: Empresa Ltda." style="min-height:60px;white-space:pre-wrap"></textarea></div>
         <div class="g2 mt">
           <div><label class="lbl">Prefixo de numeração</label><input id="cfg-prefixo" oninput="autoSave()" placeholder="Ex: 2025 → 2025-001"></div>
-          <div><label class="lbl">Meta mensal (R$)</label><input type="number" id="cfg-meta" oninput="autoSave()" placeholder="Ex: 10000" min="0" step="100"></div>
+          <div>
+            <label class="lbl">Prefixo por tipo de tabela</label>
+            <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px">
+              <div class="field-row"><span style="font-size:12px;color:rgba(255,255,255,.5);width:70px;flex-shrink:0">Varejo:</span><input id="cfg-pfx-varejo" oninput="autoSave()" placeholder="VRJ" style="font-size:12px"></div>
+              <div class="field-row"><span style="font-size:12px;color:rgba(255,255,255,.5);width:70px;flex-shrink:0">Atacado:</span><input id="cfg-pfx-atacado" oninput="autoSave()" placeholder="ATK" style="font-size:12px"></div>
+              <div class="field-row"><span style="font-size:12px;color:rgba(255,255,255,.5);width:70px;flex-shrink:0">Serviço:</span><input id="cfg-pfx-servico" oninput="autoSave()" placeholder="SRV" style="font-size:12px"></div>
+            </div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:4px">Numeração automática por tipo de orçamento</div>
+          </div>
         </div>
+      </details>
+
+      <details class="card ct-sec emp-sec" id="emp-metas">
+        <summary class="card-title"><span class="emp-tit">🎯 Meta, retirada e DAS<small id="emp-metas-resumo">Usados no Dashboard, em Resultado e na Precificação</small></span></summary>
+        <div style="max-width:300px"><label class="lbl">Meta mensal (R$)</label><input type="number" id="cfg-meta" oninput="autoSave()" placeholder="Ex: 10000" min="0" step="100"></div>
         <div class="mt">
           <label class="lbl">% de Pró-labore <span class="lbl-hint">— aplicada sobre o lucro líquido mensal em Resultado</span></label>
           <input type="number" id="cfg-prolabore-pct" oninput="autoSave()" placeholder="Ex: 25" min="0" max="100" step="1" style="max-width:140px">
@@ -1496,18 +1514,25 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
           <input type="number" id="cfg-aliquota-das" oninput="autoSave()" placeholder="Ex: 82.05" min="0" step="0.01" style="max-width:140px">
           <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:4px">Informe o valor fixo que você paga todo mês no DAS-MEI (consulte o boleto gerado no Portal do Empreendedor).</div>
         </div>
-        <div class="mt">
+      </details>
+
+      <details class="card ct-sec emp-sec" id="emp-cats">
+        <summary class="card-title"><span class="emp-tit">📦 Categorias e prazos<small id="emp-cats-resumo">Categorias dos produtos e prazo de cada uma</small></span></summary>
+        <div class="g2 mt">
+          <div>
           <label class="lbl">Categorias de produtos <span class="lbl-hint">— uma por linha, aparecem no catálogo e nos itens do orçamento</span></label>
           <textarea id="cfg-categorias" oninput="autoSave()" placeholder="Ex:&#10;Camisetas&#10;Canecas&#10;Adesivos&#10;Chaveiros&#10;Brindes&#10;Impressão 3D" style="min-height:110px;white-space:pre-wrap"></textarea>
         </div>
-        <div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-brand" onclick="saveConfig()">💾 Salvar</button>
-          <button class="btn btn-out" onclick="irParaForm()">✏️ Orçamento</button>
+          <div>
+            <label class="lbl">Prazo padrão por categoria (dias)</label>
+            <textarea id="cfg-prazo-cats" oninput="autoSave()" placeholder="Camisetas: 7&#10;Canecas: 5&#10;Adesivos: 3&#10;Impressão 3D: 10" style="min-height:80px;white-space:pre-wrap;font-size:12px"></textarea>
+            <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:4px">Calcula prazo automático baseado nos itens</div>
+          </div>
         </div>
-      </div>
+      </details>
 
-      <div class="card">
-        <div class="card-title">🤖 Automações</div>
+      <details class="card ct-sec emp-sec" id="emp-auto">
+        <summary class="card-title"><span class="emp-tit">🤖 Automações<small id="emp-auto-resumo">O que o app faz sozinho</small></span></summary>
         <p style="font-size:13px;color:rgba(255,255,255,.5);margin-bottom:14px;line-height:1.6">Configure as automações que o sistema executará automaticamente ao detectar eventos.</p>
         <div class="g2">
           <div>
@@ -1519,22 +1544,6 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
             <label class="lbl">Auto-expirar orçamentos após (dias sem resposta)</label>
             <input type="number" id="cfg-auto-expirar-dias" oninput="autoSave()" placeholder="Ex: 7" min="1" max="60" value="7">
             <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:4px">Muda status para "Expirado" automaticamente</div>
-          </div>
-        </div>
-        <div class="g2 mt">
-          <div>
-            <label class="lbl">Prazo padrão por categoria (dias)</label>
-            <textarea id="cfg-prazo-cats" oninput="autoSave()" placeholder="Camisetas: 7&#10;Canecas: 5&#10;Adesivos: 3&#10;Impressão 3D: 10" style="min-height:80px;white-space:pre-wrap;font-size:12px"></textarea>
-            <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:4px">Calcula prazo automático baseado nos itens</div>
-          </div>
-          <div>
-            <label class="lbl">Prefixo por tipo de tabela</label>
-            <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px">
-              <div class="field-row"><span style="font-size:12px;color:rgba(255,255,255,.5);width:70px;flex-shrink:0">Varejo:</span><input id="cfg-pfx-varejo" oninput="autoSave()" placeholder="VRJ" style="font-size:12px"></div>
-              <div class="field-row"><span style="font-size:12px;color:rgba(255,255,255,.5);width:70px;flex-shrink:0">Atacado:</span><input id="cfg-pfx-atacado" oninput="autoSave()" placeholder="ATK" style="font-size:12px"></div>
-              <div class="field-row"><span style="font-size:12px;color:rgba(255,255,255,.5);width:70px;flex-shrink:0">Serviço:</span><input id="cfg-pfx-servico" oninput="autoSave()" placeholder="SRV" style="font-size:12px"></div>
-            </div>
-            <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:4px">Numeração automática por tipo de orçamento</div>
           </div>
         </div>
         <div class="mt" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -1555,41 +1564,20 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
             Mostrar relatório semanal toda segunda-feira ao abrir
           </label>
         </div>
-      </div>
+      </details>
 
-      <div class="card">
-        <div class="card-title">PIN de Acesso <span style="font-size:11px;font-weight:400;color:rgba(255,255,255,.5);text-transform:none;letter-spacing:0">— protege o acesso ao sistema</span></div>
-        <div class="g2">
-          <div><label class="lbl">PIN atual (4 dígitos)</label><input type="password" id="pin-atual" placeholder="Deixe em branco se não tem PIN" maxlength="4" pattern="[0-9]*"></div>
-          <div><label class="lbl">Novo PIN (4 dígitos)</label><input type="password" id="pin-novo" placeholder="Digite 4 números" maxlength="4" pattern="[0-9]*"></div>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-          <button class="btn btn-brand" onclick="salvarPIN()">🔐 Salvar PIN</button>
-          <button class="btn btn-danger" onclick="removerPIN()">🗑️ Remover PIN</button>
-        </div>
-        <div id="pin-msg" style="font-size:12px;margin-top:8px"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">Funcionários e Comissões <span id="func-count" style="margin-left:6px;font-size:12px;color:var(--brand);font-weight:700"></span>
-          <span style="margin-left:auto;display:flex;gap:7px">
-            <button class="btn btn-brand btn-sm" onclick="openFuncModal()">＋ Novo funcionário</button>
-            <button class="btn btn-out btn-sm" onclick="exportarRelComissoes()">📊 Exportar Excel</button>
-          </span>
-        </div>
+      <details class="card ct-sec emp-sec" id="emp-func">
+        <summary class="card-title"><span class="emp-tit">👥 Funcionários e comissões<small id="emp-func-resumo">Equipe e pagamento de comissões</small></span></summary>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px"><button class="btn btn-brand btn-sm" onclick="openFuncModal()">＋ Novo funcionário</button><button class="btn btn-out btn-sm" onclick="exportarRelComissoes()">📊 Exportar Excel</button><span id="func-count" style="font-size:12px;color:var(--brand);font-weight:700;align-self:center"></span></div>
         <p style="font-size:12px;color:rgba(255,255,255,.45);margin-bottom:12px">Comissões calculadas automaticamente por mês calendário (1 a 30/31). Clique em <strong>✅ Pagar</strong> ao efetuar o pagamento — o mês fecha e aparece no histórico.</p>
         <div id="func-lista-comissoes"></div>
         <div id="func-empty" style="text-align:center;padding:18px;color:rgba(255,255,255,.5);font-size:13px;display:none">Nenhum funcionário cadastrado.</div>
         <div id="func-alertas"></div>
-      </div>
+      </details>
 
-      <div class="card">
-        <div class="card-title">
-          Canais de Venda e Taxas de Marketplace
-          <span style="margin-left:auto;display:flex;gap:7px;align-items:center;flex-wrap:wrap">
-            <button class="btn btn-brand btn-sm" onclick="openCanalModal()">＋ Novo canal</button>
-          </span>
-        </div>
+      <details class="card ct-sec emp-sec" id="emp-canais">
+        <summary class="card-title"><span class="emp-tit">🛒 Canais de venda e taxas<small id="emp-canais-resumo">Onde você vende e quanto cada lugar cobra</small></span></summary>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px"><button class="btn btn-brand btn-sm" onclick="openCanalModal()">＋ Novo canal</button></div>
         <p style="font-size:12px;color:rgba(255,255,255,.45);margin-bottom:11px;line-height:1.5">Cadastre cada lugar onde você vende (Shopee, Mercado Livre, WhatsApp direto, Instagram) com a taxa de comissão cobrada. Usado na Calculadora de Precificação para calcular o preço líquido real.</p>
         <div class="items-wrap">
           <table class="cat"><thead><tr>
@@ -1598,45 +1586,12 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
         </div>
         <div id="canais-empty" style="text-align:center;padding:18px;color:rgba(255,255,255,.4);font-size:13px;display:none">Nenhum canal cadastrado. Adicione "Venda Direta" com 0% para vendas sem comissão.</div>
         <div id="canais-alertas"></div>
-      </div>
+      </details>
 
-      <div class="card">
-        <div class="card-title">Backup e Restauração</div>
-        <p style="font-size:13px;color:rgba(255,255,255,.5);margin-bottom:11px;line-height:1.6">⚠️ Dados salvos no navegador. Faça backup regularmente.</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-green" onclick="exportarBackup()">📦 Exportar backup</button>
-          <label class="btn btn-out" style="cursor:pointer" title="Junta o backup com os dados atuais — recupera o que sumiu sem apagar nada (recomendado)">📥 Juntar backup<input type="file" id="backup-file-merge" accept=".json" style="display:none" onchange="importarBackup(event,'merge')"></label>
-          <label class="btn btn-out" style="cursor:pointer;border-color:var(--red);color:var(--red)" title="Substitui todos os dados pelo backup — apaga o que está aqui">⚠️ Substituir tudo<input type="file" id="backup-file-replace" accept=".json" style="display:none" onchange="importarBackup(event,'replace')"></label>
-        </div>
-        <!-- Medidor de armazenamento -->
-        <div id="storage-meter" style="margin-top:14px"></div>
-        <div id="backup-alertas" style="margin-top:10px"></div>
-      </div>
-
-      <div class="card" style="opacity:.45;pointer-events:none" title="Funcionalidade substituída pelo sync automático via login Supabase">
-        <div class="card-title">☁️ Backup Automático no Google Drive <span style="font-size:10px;color:var(--dark-text3);font-weight:400">(substituído pelo sync Supabase)</span></div>
-        <p style="font-size:13px;color:rgba(255,255,255,.5);margin-bottom:11px;line-height:1.6">Conecte sua conta Google uma vez. O sistema salva uma cópia de segurança no seu Google Drive (pasta privada do app) sempre que você clicar em "Sincronizar agora", ou automaticamente uma vez por dia ao abrir o sistema.</p>
-        <div class="g2">
-          <div><label class="lbl">Google Client ID <span class="lbl-hint">— crie gratuitamente no Google Cloud Console</span></label><input id="cfg-google-client-id" placeholder="xxxxx.apps.googleusercontent.com" oninput="autoSave()"></div>
-          <div style="display:flex;align-items:flex-end;gap:8px">
-            <button class="btn btn-brand" id="btn-google-conectar" onclick="conectarGoogleDrive()">🔗 Conectar Google Drive</button>
-          </div>
-        </div>
-        <div id="google-drive-status" style="margin-top:10px;font-size:12px;color:rgba(255,255,255,.5)"></div>
-        <div class="mt" style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-out btn-sm" id="btn-google-sync" onclick="sincronizarGoogleDriveAgora()" style="display:none">☁️ Sincronizar agora</button>
-          <button class="btn btn-out btn-sm" id="btn-google-restaurar" onclick="restaurarDoGoogleDrive()" style="display:none">📥 Restaurar do Drive</button>
-        </div>
-        <div class="mt">
-          <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer">
-            <input type="checkbox" id="cfg-google-auto-sync" onchange="autoSave()" style="width:auto;padding:0"> Sincronização automática (sobe ao salvar, baixa ao abrir) — recomendado para uso no celular
-          </label>
-        </div>
-        <div class="info-box mt" style="margin-bottom:0">💡 Como criar o Client ID: acesse <strong>console.cloud.google.com</strong> → crie um projeto → "APIs e Serviços" → "Credenciais" → "Criar credenciais" → "ID do cliente OAuth" → tipo "Aplicativo da Web" → adicione a URL do seu GitHub Pages em "Origens JavaScript autorizadas". É gratuito e leva uns 5 minutos.</div>
-      </div>
-
-      <div class="card" id="card-nuvem">
-        <div class="card-title">☁️ Sincronização em Nuvem <small style="font-size:11px;font-weight:400;color:rgba(255,255,255,.4);margin-left:6px">— acesse seus dados em qualquer aparelho</small></div>
+      <details class="card ct-sec emp-sec" id="emp-copia">
+        <summary class="card-title"><span class="emp-tit">☁️ Nuvem e cópia de segurança<small id="emp-copia-resumo">Seus dados em outros aparelhos e cópia em arquivo</small></span></summary>
+        <div style="font-size:13px;font-weight:700;color:#F0F0F5;margin:0 0 6px">Nuvem</div>
+        <div id="card-nuvem">
         <p style="font-size:13px;color:rgba(255,255,255,.5);margin-bottom:11px;line-height:1.6">Seus dados são enviados automaticamente para a nuvem e aparecem em <strong style="color:rgba(255,255,255,.8)">qualquer navegador ou celular</strong> em que você entrar com o mesmo e-mail e senha. A chave abaixo é preenchida sozinha pelo seu login — não precisa mexer.</p>
         <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
           <div style="flex:1;min-width:200px">
@@ -1651,10 +1606,31 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
         </div>
         <div id="nuvem-status" style="margin-top:8px;font-size:12px;min-height:18px"></div>
         <div class="info-box mt" style="margin-bottom:0">💡 Em um aparelho novo: entre com seu login e aguarde "Sincronizando…". <strong>Enviar agora</strong> sincroniza na hora; <strong>Baixar nuvem</strong> substitui os dados deste navegador pelos da nuvem (use só em aparelho novo ou vazio).</div>
-      </div>
+        </div>
+        <div style="font-size:13px;font-weight:700;color:#F0F0F5;margin:20px 0 6px">Cópia em arquivo</div>
+        <p style="font-size:13px;color:rgba(255,255,255,.5);margin-bottom:11px;line-height:1.6">Além da nuvem, você pode guardar uma cópia em arquivo no computador ou no celular.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-green" onclick="exportarBackup()">📦 Exportar backup</button>
+          <label class="btn btn-out" style="cursor:pointer" title="Junta o backup com os dados atuais — recupera o que sumiu sem apagar nada (recomendado)">📥 Juntar backup<input type="file" id="backup-file-merge" accept=".json" style="display:none" onchange="importarBackup(event,'merge')"></label>
+          <label class="btn btn-out" style="cursor:pointer;border-color:var(--red);color:var(--red)" title="Substitui todos os dados pelo backup — apaga o que está aqui">⚠️ Substituir tudo<input type="file" id="backup-file-replace" accept=".json" style="display:none" onchange="importarBackup(event,'replace')"></label>
+        </div>
+        <!-- Medidor de armazenamento -->
+        <div id="storage-meter" style="margin-top:14px"></div>
+        <div id="backup-alertas" style="margin-top:10px"></div>
+      </details>
 
-      <div class="card">
-        <div class="card-title">Atalhos de teclado</div>
+      <details class="card ct-sec emp-sec" id="emp-pin">
+        <summary class="card-title"><span class="emp-tit">🔐 PIN e atalhos<small id="emp-pin-resumo">Senha de 4 números para abrir o app neste aparelho</small></span></summary>
+        <div class="g2">
+          <div><label class="lbl">PIN atual (4 dígitos)</label><input type="password" id="pin-atual" placeholder="Deixe em branco se não tem PIN" maxlength="4" pattern="[0-9]*"></div>
+          <div><label class="lbl">Novo PIN (4 dígitos)</label><input type="password" id="pin-novo" placeholder="Digite 4 números" maxlength="4" pattern="[0-9]*"></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn btn-brand" onclick="salvarPIN()">🔐 Salvar PIN</button>
+          <button class="btn btn-danger" onclick="removerPIN()">🗑️ Remover PIN</button>
+        </div>
+        <div id="pin-msg" style="font-size:12px;margin-top:8px"></div>
+        <div style="font-size:13px;font-weight:700;color:#F0F0F5;margin:20px 0 6px">Atalhos de teclado</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;color:rgba(255,255,255,.7)">
           <div><span class="shortcut">Ctrl+S</span> Salvar orçamento</div>
           <div><span class="shortcut">Ctrl+P</span> Imprimir / PDF</div>
@@ -1663,7 +1639,8 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
           <div><span class="shortcut">Ctrl+D</span> Dashboard</div>
           <div><span class="shortcut">Esc</span> Fechar modal</div>
         </div>
-      </div>
+      </details>
+
     </div>
 
     <!-- DASHBOARD MEI -->
@@ -2750,8 +2727,6 @@ function saveConfig(){
     slogan:val('cfg-slogan'),meta:parseFloat(val('cfg-meta'))||0,categorias:val('cfg-categorias'),
     prolaborePct:parseFloat(val('cfg-prolabore-pct'))||25,
     dasMensal:parseFloat(val('cfg-aliquota-das'))||82.05,
-    googleClientId:val('cfg-google-client-id')||'',
-    googleAutoSync:ge('cfg-google-auto-sync')&&ge('cfg-google-auto-sync').checked,
     // automações
     autoFollowupDias:parseInt(val('cfg-auto-followup-dias'))||2,
     autoExpirarDias:parseInt(val('cfg-auto-expirar-dias'))||7,
@@ -2765,7 +2740,7 @@ function saveConfig(){
     atualizadoEm:Date.now()
   };
   if(!gravarSeguro('orcpro_emp',JSON.stringify(cfg),'configuração da empresa'))return;
-  updateMiniPreview();showSaved();
+  updateMiniPreview();showSaved();resumosEmpresa();
   atualizarVendedoresList();
 }
 var stimer;
@@ -2779,8 +2754,6 @@ function fillConfigForm(){
   setVal('cfg-slogan',c.slogan);setVal('cfg-meta',c.meta||'');setVal('cfg-categorias',c.categorias||'');
   setVal('cfg-prolabore-pct',c.prolaborePct||25);
   setVal('cfg-aliquota-das',c.dasMensal!=null?c.dasMensal:82.05);
-  setVal('cfg-google-client-id',c.googleClientId||'');
-  if(ge('cfg-google-auto-sync'))ge('cfg-google-auto-sync').checked=!!c.googleAutoSync;
   // automações
   setVal('cfg-auto-followup-dias',c.autoFollowupDias||2);
   setVal('cfg-auto-expirar-dias',c.autoExpirarDias||7);
@@ -2797,7 +2770,22 @@ function fillConfigForm(){
   var btnSync=ge('btn-nuvem-sync'),btnBaixar=ge('btn-nuvem-baixar');
   if(chaveNuvem){if(btnSync)btnSync.style.display='';if(btnBaixar)btnBaixar.style.display='';}
   updateMiniPreview();loadLogoPreview();renderFuncs();renderCanais();
-  atualizarStatusGoogleDrive();
+  resumosEmpresa();
+}
+// Linha de resumo de cada seção de Minha Empresa: dá para conferir sem abrir
+function resumosEmpresa(){
+  var c=getCfg(),n=getFuncs().length,k=getCanaisVenda().length;
+  function conta(t){return String(t||'').split('\n').filter(function(x){return x.trim();}).length;}
+  function p(id,t){ge('emp-'+id+'-resumo').textContent=t;}
+  p('dados',[c.nome,c.tel,c.cidade].filter(Boolean).join(' · ')||'Falta preencher o nome da empresa');
+  p('textos',[c.banco?'PIX preenchido':'Falta o PIX',c.termos?'termos preenchidos':'sem termos',c.obs?'com observação padrão':''].filter(Boolean).join(' · '));
+  p('metas',(c.meta>0?'Meta de '+fmt(c.meta)+' por mês':'Sem meta mensal')+' · retirada de '+(c.prolaborePct||25)+'% · DAS '+fmt(c.dasMensal!=null?c.dasMensal:82.05));
+  p('cats',(conta(c.categorias)||'Nenhuma')+(conta(c.categorias)===1?' categoria':conta(c.categorias)?' categorias':' categoria')+' · '+(conta(c.prazoCats)?conta(c.prazoCats)+' com prazo próprio':'sem prazo por categoria'));
+  p('auto','Retorno em '+(c.autoFollowupDias||2)+' dias · expira '+(c.autoExpirarDias||7)+' dias depois da validade');
+  p('func',n?n+(n===1?' cadastrado':' cadastrados'):'Nenhum cadastrado');
+  p('canais',k?k+(k===1?' canal':' canais'):'Nenhum cadastrado');
+  p('pin',localStorage.getItem('orcpro_pin')?'PIN ativado':'Sem PIN');
+  if(!c.nome)ge('emp-dados').open=true;
 }
 function updateMiniPreview(){
   var c=getCfg();
@@ -2805,7 +2793,6 @@ function updateMiniPreview(){
   if(n)n.textContent=c.nome||'Nome da Empresa';
   if(m)m.textContent=(c.cnpj?'CNPJ: '+c.cnpj+' · ':'')+( c.tel||'Telefone');
 }
-function irParaForm(){saveConfig();showView('form');}
 function atualizarVendedoresList(){
   var dl=ge('vendedores-list');if(!dl)return;
   var funcs=getFuncs();dl.innerHTML=funcs.map(function(f){return'<option value="'+f.nome+'">';}).join('');
@@ -3197,7 +3184,7 @@ function carregarXLSX(){
 }
 function getProdutos(){try{return JSON.parse(localStorage.getItem('orcpro_produtos')||'[]');}catch(e){return[];}}
 function saveProdutos(arr){carimbarRegistrosAlterados(arr,'orcpro_produtos');return gravarSeguro('orcpro_produtos',JSON.stringify(arr),'produtos');}
-// Marca savedAt nos registros novos ou com conteúdo diferente do que está gravado, para o merge do Drive
+// Marca savedAt nos registros novos ou com conteúdo diferente do que está gravado, para juntar com a nuvem
 // (fundirRegistros) manter a versão mais recente. Feito aqui para cobrir todos os pontos que gravam a lista.
 function carimbarRegistrosAlterados(arr,chave){
   var antes={};
@@ -4859,7 +4846,6 @@ function gravarSeguro(chave,valor,rotulo){
   if(chave==='orcpro_receber'||chave==='orcpro_os'){try{var _a=JSON.parse(valor);if(Array.isArray(_a)){_carimbarMudancas(chave,_a);valor=JSON.stringify(_a);}}catch(e){}}
   try{
     localStorage.setItem(chave,valor);
-    agendarAutoSyncSafe();
     return true;
   }catch(e){
     var msg='⚠️ ERRO AO SALVAR '+(rotulo||'dados').toUpperCase()+'!\n\n';
@@ -4869,7 +4855,7 @@ function gravarSeguro(chave,valor,rotulo){
       msg+='1. Faça um backup (Minha Empresa → Exportar backup)\n';
       msg+='2. Remova o logo da empresa ou fotos de produtos pesadas\n';
       msg+='3. Se usa muitas imagens, considere usá-las em menor resolução\n\n';
-      msg+='Seu backup no Google Drive (se ativo) preserva o que já foi salvo antes.';
+      msg+='O que já estava salvo continua na nuvem.';
     }else{
       msg+='Ocorreu um erro inesperado: '+(e&&e.message?e.message:'desconhecido')+'\n\n';
       msg+='Tente novamente. Se persistir, faça um backup e recarregue a página.';
@@ -7384,7 +7370,7 @@ function saveMaquinarios(arr){return gravarSeguro('orcpro_maquinas',JSON.stringi
 function custoPorPecaMaquina(m){return m.vidaUtilPecas>0?(m.preco||0)/m.vidaUtilPecas:0;}
 
 // Máquinas pré-cadastradas na 1ª vez que o modo Canecas é aberto. IDs fixos para não
-// duplicarem ao fundir backups do Drive entre aparelhos; já vêm marcadas na calculadora.
+// duplicarem ao juntar dados entre aparelhos; já vêm marcadas na calculadora.
 var MAQUINAS_PADRAO=[
   {id:'maq_impressora_sublimatica',nome:'Impressora Sublimática',preco:1200,vidaUtilPecas:10000},
   {id:'maq_prensa_caneca',nome:'Prensa de Caneca',preco:400,vidaUtilPecas:5000}
@@ -9490,7 +9476,7 @@ function saveCusto(){
     if(!algumPreenchido){_cErr('Preencha o valor de ao menos um mês.');return;}
   }
 
-  c.savedAt=new Date().toISOString();// fundirRegistros usa para manter a versão mais recente no merge do Drive
+  c.savedAt=new Date().toISOString();// fundirRegistros usa para manter a versão mais recente ao juntar com a nuvem
   if(editId){var idx=custos.findIndex(function(x){return x.id===editId;});if(idx>=0)custos[idx]=c;else custos.push(c);}
   else custos.push(c);
   saveCustos(custos);closeCustoModal();renderMEI();
@@ -11152,311 +11138,8 @@ function importarBackup(e,modo){
 }
 
 // ═══════════════════════════════════════════════════
-// BACKUP AUTOMÁTICO — GOOGLE DRIVE
+// JUNTAR DADOS (nuvem e cópia em arquivo)
 // ═══════════════════════════════════════════════════
-var GOOGLE_DRIVE_SCOPE='https://www.googleapis.com/auth/drive.appdata';
-var googleTokenClient=null;
-var googleAccessToken=null;
-var _googleTokenExpiraEm=0;// timestamp de quando o token expira
-
-// Recupera o token da sessão do navegador ao carregar (evita re-login ao atualizar a página).
-// sessionStorage sobrevive a refresh e navegação, mas some quando a aba fecha — bom equilíbrio de segurança.
-(function restaurarTokenDaSessao(){
-  try{
-    var t=sessionStorage.getItem('orcpro_gtoken');
-    var exp=parseInt(sessionStorage.getItem('orcpro_gtoken_exp')||'0');
-    if(t&&exp&&Date.now()<exp-60000){
-      googleAccessToken=t;
-      _googleTokenExpiraEm=exp;
-    }
-  }catch(e){}
-})();
-
-// Salva o token na sessão sempre que obtido/renovado
-function _persistirTokenGoogle(token,expiraEm){
-  googleAccessToken=token;
-  _googleTokenExpiraEm=expiraEm;
-  try{
-    sessionStorage.setItem('orcpro_gtoken',token);
-    sessionStorage.setItem('orcpro_gtoken_exp',String(expiraEm));
-  }catch(e){}
-}
-var _googleTokenPendente=null;// callback aguardando o token chegar
-
-function getGoogleDriveStatus(){try{return JSON.parse(localStorage.getItem('orcpro_google_status')||'{}');}catch(e){return{};}}
-function saveGoogleDriveStatus(obj){localStorage.setItem('orcpro_google_status',JSON.stringify(obj));}
-
-function conectarGoogleDrive(){
-  var clientId=val('cfg-google-client-id');
-  if(!clientId){_bkOpErro('Cole o seu Google Client ID no campo acima antes de conectar. Veja as instruções abaixo do botão.');return;}
-  if(typeof google==='undefined'||!google.accounts){_bkOpErro('A biblioteca do Google ainda está carregando. Aguarde alguns segundos e tente novamente.');return;}
-
-  saveConfig();// garante que o client-id já fica salvo
-
-  googleTokenClient=google.accounts.oauth2.initTokenClient({
-    client_id:clientId,
-    scope:GOOGLE_DRIVE_SCOPE,
-    callback:function(resp){
-      if(resp.error){_bkOpErro('Erro ao conectar: '+resp.error);return;}
-      var segundos=parseInt(resp.expires_in)||3600;
-      _persistirTokenGoogle(resp.access_token,Date.now()+segundos*1000);
-      saveGoogleDriveStatus({conectado:true,conectadoEm:new Date().toISOString()});
-      atualizarStatusGoogleDrive();
-      _bkOpOk('✅ Conectado ao Google Drive! Agora a sincronização acontece sozinha.');
-    }
-  });
-  googleTokenClient.requestAccessToken();
-}
-
-function atualizarStatusGoogleDrive(){
-  var status=getGoogleDriveStatus();
-  var statusEl=ge('google-drive-status');
-  var btnSync=ge('btn-google-sync');
-  var btnRestaurar=ge('btn-google-restaurar');
-  if(status.conectado){
-    var ultimaSinc=status.ultimaSincronizacao?new Date(status.ultimaSincronizacao).toLocaleString('pt-BR'):'nunca';
-    statusEl.innerHTML='✅ <span style="color:var(--green)">Conectado</span> · Última sincronização: '+ultimaSinc;
-    if(btnSync)btnSync.style.display='inline-flex';
-    if(btnRestaurar)btnRestaurar.style.display='inline-flex';
-  }else{
-    statusEl.innerHTML='⚪ Não conectado ainda.';
-    if(btnSync)btnSync.style.display='none';
-    if(btnRestaurar)btnRestaurar.style.display='none';
-  }
-}
-
-function obterTokenGoogleValido(callback,silencioso){
-  // 1. Se já temos um token em memória e ele ainda é válido, usa direto (sem popup nenhum)
-  if(googleAccessToken&&_googleTokenExpiraEm&&Date.now()<_googleTokenExpiraEm-60000){
-    callback();return;
-  }
-  var clientId=val('cfg-google-client-id')||(getCfg().googleClientId);
-  if(!clientId){if(!silencioso)_bkOpErro('Configure e conecte o Google Drive primeiro.');return;}
-  if(typeof google==='undefined'||!google.accounts){if(!silencioso)_bkOpErro('Biblioteca do Google ainda carregando, tente novamente em alguns segundos.');return;}
-
-  // 2. Reutiliza o mesmo tokenClient (criar um novo a cada vez atrapalha a renovação silenciosa)
-  if(!googleTokenClient){
-    googleTokenClient=google.accounts.oauth2.initTokenClient({
-      client_id:clientId,scope:GOOGLE_DRIVE_SCOPE,
-      callback:function(resp){
-        if(resp.error){
-          // Limpa sempre o callback pendente para não travar futuras tentativas
-          var cb=_googleTokenPendente;_googleTokenPendente=null;
-          // interaction_required = Google pediu interação mas estamos em modo silencioso:
-          // descarta sem popup (o usuário reconecta manualmente se precisar).
-          // Outros erros só mostram aviso se for fluxo manual (!silencioso).
-          if(cb&&!silencioso&&resp.error!=='interaction_required')_bkOpErro('Erro de autenticação: '+resp.error);
-          return;
-        }
-        // Guarda quando expira (expires_in vem em segundos, tipicamente 3600 = 1h)
-        var segundos=parseInt(resp.expires_in)||3600;
-        _persistirTokenGoogle(resp.access_token,Date.now()+segundos*1000);
-        if(_googleTokenPendente){var fn=_googleTokenPendente;_googleTokenPendente=null;fn();}
-      }
-    });
-  }
-  _googleTokenPendente=callback;
-  // 3. prompt:'none' força renovação 100% silenciosa (sem account chooser, sem popup).
-  // Se o Google não conseguir renovar silenciosamente, o callback recebe resp.error
-  // e a função desiste sem abrir qualquer UI — o sync só abre popup quando o usuário
-  // clica manualmente no botão "Sincronizar".
-  try{
-    googleTokenClient.requestAccessToken({prompt:'none'});
-  }catch(e){
-    if(!silencioso)googleTokenClient.requestAccessToken({prompt:''});
-  }
-}
-
-function sincronizarGoogleDriveAgora(){
-  obterTokenGoogleValido(function(){
-    var dados=JSON.stringify(montarObjetoBackup());
-    var nomeArquivo='orcamentopro_backup.json';
-    var status=getGoogleDriveStatus();
-
-    // parents só pode ser enviado na CRIAÇÃO (POST), não na atualização (PATCH)
-    // Incluir parents num PATCH gera erro 403 "fieldNotWritable" na API do Drive v3
-    var metadata=status.fileId?
-      {name:nomeArquivo}:
-      {name:nomeArquivo,parents:['appDataFolder']};
-    var boundary='orcpro_boundary_'+Date.now();
-    var body=
-      '--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+'\r\n'+
-      '--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+dados+'\r\n'+
-      '--'+boundary+'--';
-
-    var url=status.fileId?
-      'https://www.googleapis.com/upload/drive/v3/files/'+status.fileId+'?uploadType=multipart':
-      'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-    var method=status.fileId?'PATCH':'POST';
-
-    fetch(url,{
-      method:method,
-      headers:{'Authorization':'Bearer '+googleAccessToken,'Content-Type':'multipart/related; boundary='+boundary},
-      body:body
-    }).then(function(r){return r.json();})
-      .then(function(data){
-        if(data.id){
-          saveGoogleDriveStatus({conectado:true,fileId:data.id,ultimaSincronizacao:new Date().toISOString()});
-          atualizarStatusGoogleDrive();
-          _bkOpOk('✅ Backup sincronizado com o Google Drive!');
-        }else{
-          _bkOpErro('Erro ao sincronizar: '+JSON.stringify(data));
-        }
-      }).catch(function(err){_bkOpErro('Erro de conexão: '+err.message);});
-  });
-}
-
-// Procura no appDataFolder do Drive um backup já existente (orcamentopro_backup.json) para
-// recuperar o fileId quando o ponteiro local (orcpro_google_status) foi perdido — ex.: o
-// usuário limpou os dados do navegador, mas o arquivo continua salvo no Drive da conta dele.
-var _backupsDuplicadosNoDrive=[];// arquivos mais antigos encontrados na última busca (candidatos a exclusão)
-function buscarBackupExistenteNoDrive(callback){
-  _backupsDuplicadosNoDrive=[];
-  obterTokenGoogleValido(function(){
-    fetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name%3D%27orcamentopro_backup.json%27&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime,size)',{
-      headers:{'Authorization':'Bearer '+googleAccessToken}
-    }).then(function(r){return r.json();})
-      .then(function(data){
-        if(data.error){
-          _bkOpErro('Erro da API do Google: '+(data.error.message||JSON.stringify(data.error)));
-          callback(false);return;
-        }
-        if(data.files&&data.files.length>0){
-          // Ordenado do mais recente para o mais antigo: usa o primeiro, guarda os demais
-          _backupsDuplicadosNoDrive=data.files.slice(1);
-          console.log('Backups encontrados no Drive:',data.files);
-          saveGoogleDriveStatus({conectado:true,fileId:data.files[0].id,ultimaSincronizacao:new Date().toISOString()});
-          callback(true);
-        }else{
-          console.log('Busca OK, mas 0 arquivos encontrados:',data);
-          _bkOpErro('Nenhum arquivo de backup encontrado no Drive: '+JSON.stringify(data));
-          callback(false);
-        }
-      }).catch(function(err){_bkOpErro('Erro de rede/requisição: '+err.message);callback(false);});
-  });
-}
-
-function restaurarDoGoogleDrive(){
-  if(!window._restaurarDriveFlag){
-    window._restaurarDriveFlag=true;
-    _bkOpErro('🔄 Isso vai JUNTAR o backup do Drive com os dados locais. Clique novamente para confirmar.');
-    setTimeout(function(){window._restaurarDriveFlag=false;},10000);
-    return;
-  }
-  window._restaurarDriveFlag=false;
-  obterTokenGoogleValido(function(){
-    var status=getGoogleDriveStatus();
-    function prosseguirRestauracao(){
-      var statusAtual=getGoogleDriveStatus();
-      fetch('https://www.googleapis.com/drive/v3/files/'+statusAtual.fileId+'?alt=media',{
-        headers:{'Authorization':'Bearer '+googleAccessToken}
-      }).then(function(r){return r.json();})
-        .then(function(dados){
-          var antesHist=getHist().length,antesProd=getProdutos().length,antesCli=getClientes().length;
-          aplicarBackupComMerge(dados);
-          var depoisHist=getHist().length,depoisProd=getProdutos().length,depoisCli=getClientes().length;
-          var recHist=depoisHist-antesHist,recProd=depoisProd-antesProd,recCli=depoisCli-antesCli;
-          var msg='✅ Recuperação concluída!\n\n';
-          if(recHist>0||recProd>0||recCli>0){
-            msg+='Recuperados do Drive:\n';
-            if(recHist>0)msg+='• '+recHist+' orçamento(s)\n';
-            if(recProd>0)msg+='• '+recProd+' produto(s)\n';
-            if(recCli>0)msg+='• '+recCli+' cliente(s)\n';
-            msg+='\nTotal agora: '+depoisHist+' orçamentos.';
-          }else{
-            msg+='Nenhum dado adicional no Drive — tudo que estava lá você já tinha aqui.\nTotal: '+depoisHist+' orçamentos.';
-          }
-          _bkOpOk(msg);
-          function finalizar(){
-            // Sobe a versão fundida de volta ao Drive
-            setTimeout(function(){sincronizarGoogleDriveSilencioso(function(){location.reload();});},1000);
-          }
-          var duplicados=_backupsDuplicadosNoDrive.slice();
-          _backupsDuplicadosNoDrive=[];
-          if(!duplicados.length){finalizar();return;}
-          // Exclui duplicados automaticamente após restauração bem-sucedida
-          Promise.all(duplicados.map(function(f){
-            return fetch('https://www.googleapis.com/drive/v3/files/'+f.id,{method:'DELETE',headers:{'Authorization':'Bearer '+googleAccessToken}})
-              .then(function(r){if(!r.ok&&r.status!==404)throw new Error('HTTP '+r.status);});
-          })).then(function(){finalizar();})
-            .catch(function(err){console.warn('Erro ao excluir duplicados:',err.message);finalizar();});
-        }).catch(function(err){_bkOpErro('Erro ao recuperar: '+err.message);});
-    }
-    if(!status.fileId){
-      buscarBackupExistenteNoDrive(function(encontrado){
-        if(!encontrado){_bkOpErro('Nenhum backup encontrado no Drive ainda.');return;}
-        prosseguirRestauracao();
-      });
-      return;
-    }
-    prosseguirRestauracao();
-  });
-}
-
-function verificarAutoSyncGoogleDrive(){
-  // Se Supabase está ativo, não dispara sync do Google Drive automaticamente (evita popup)
-  try{var _s=getSession&&getSession();if(_s&&_s.access_token)return;}catch(e){}
-  var cfg=getCfg();
-  if(!cfg.googleAutoSync)return;
-  var status=getGoogleDriveStatus();
-  if(!status.conectado)return;
-  var ultima=status.ultimaSincronizacao?new Date(status.ultimaSincronizacao):null;
-  var agora=new Date();
-  if(!ultima||(agora-ultima)>24*60*60*1000){
-    sincronizarGoogleDriveAgora();
-  }
-}
-
-// Wrapper seguro: só agenda sync se a função existir (evita erro se chamada cedo demais)
-function agendarAutoSyncSafe(){if(typeof agendarAutoSync==='function'){try{agendarAutoSync();}catch(e){}}}
-
-// ── SINCRONIZAÇÃO AUTOMÁTICA (silenciosa, sem alertas) ──
-var _autoSyncTimer=null;
-function sincronizarGoogleDriveSilencioso(callback){
-  // Se Supabase está ativo, não dispara sync do Google Drive automaticamente (evita popup)
-  try{var _s=getSession&&getSession();if(_s&&_s.access_token){if(callback)callback(false);return;}}catch(e){}
-  var cfg=getCfg();
-  var status=getGoogleDriveStatus();
-  if(!cfg.googleAutoSync||!status.conectado){if(callback)callback(false);return;}
-  // Se não há token válido, tenta obter SILENCIOSAMENTE (renovação sem popup) e então envia.
-  // Antes o código desistia aqui — por isso o sync parava de funcionar e você tinha que logar manualmente.
-  obterTokenGoogleValido(function(){
-    _enviarBackupParaDrive(status,callback);
-  },true);
-}
-function _enviarBackupParaDrive(status,callback){
-  if(!googleAccessToken){if(callback)callback(false);return;}
-  var dados=JSON.stringify(montarObjetoBackup());
-  var nomeArquivo='orcamentopro_backup.json';
-  var metadata=status.fileId?{name:nomeArquivo}:{name:nomeArquivo,parents:['appDataFolder']};
-  var boundary='orcpro_boundary_'+Date.now();
-  var body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+'\r\n'+
-    '--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'+dados+'\r\n--'+boundary+'--';
-  var url=status.fileId?'https://www.googleapis.com/upload/drive/v3/files/'+status.fileId+'?uploadType=multipart':'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-  fetch(url,{method:status.fileId?'PATCH':'POST',headers:{'Authorization':'Bearer '+googleAccessToken,'Content-Type':'multipart/related; boundary='+boundary},body:body})
-    .then(function(r){return r.json();})
-    .then(function(data){
-      if(data.id){
-        saveGoogleDriveStatus({conectado:true,fileId:data.id,ultimaSincronizacao:new Date().toISOString()});
-        atualizarIndicadorSync('ok');
-        if(callback)callback(true);
-      }else{atualizarIndicadorSync('erro');if(callback)callback(false);}
-    }).catch(function(){atualizarIndicadorSync('erro');if(callback)callback(false);});
-}
-
-// Chamada após salvar qualquer dado — agenda um sync com atraso (debounce de 3s)
-// para não disparar a cada tecla, mas garantir que o dado suba pouco depois de salvar.
-function agendarAutoSync(){
-  // Se Supabase está ativo, não dispara sync do Google Drive automaticamente (evita popup)
-  try{var _s=getSession&&getSession();if(_s&&_s.access_token)return;}catch(e){}
-  var cfg=getCfg();
-  if(!cfg.googleAutoSync)return;
-  atualizarIndicadorSync('pendente');
-  if(_autoSyncTimer)clearTimeout(_autoSyncTimer);
-  _autoSyncTimer=setTimeout(function(){sincronizarGoogleDriveSilencioso();},3000);
-}
-
-// Baixa a versão do Drive ao abrir o app, se for mais recente que a local
 // Funde dois arrays de registros por id/num, sem perder nada de nenhum lado.
 // Em caso de mesmo id, mantém a versão com mais informação (mais recente por savedAt/timestamp).
 // Carimbo de última alteração de um registro (o maior entre atualizadoEm e savedAt)
@@ -11484,7 +11167,7 @@ function fundirRegistros(local,remoto,chaveId){
   return ordem.map(function(k){return mapa[k];});
 }
 
-// Aplica o backup do Drive FUNDINDO com o local (nunca apaga dados que só existem localmente)
+// Aplica o backup FUNDINDO com o local (nunca apaga dados que só existem localmente)
 function aplicarBackupComMerge(d){
   if(!d)return;
   function parse(v,fb){try{return typeof v==='string'?JSON.parse(v):(v||fb);}catch(e){return fb;}}
@@ -11553,19 +11236,6 @@ function deveAdotarRemotoConfigTecidos(loc,rem){
   if(!tsLocal)return false; // local sem timestamp mas preenchido: presumido mais recente
   return tsRemoto>tsLocal;
 }
-
-function atualizarIndicadorSync(estado){
-  var el=ge('sync-indicator');if(!el)return;
-  var mapa={
-    ok:{txt:'☁️ Sincronizado',cor:'var(--green)'},
-    pendente:{txt:'☁️ Sincronizando...',cor:'var(--yellow)'},
-    erro:{txt:'☁️ Erro na sincronização',cor:'var(--red)'}
-  };
-  var m=mapa[estado]||mapa.ok;
-  el.textContent=m.txt;el.style.color=m.cor;el.style.display='inline-block';
-}
-
-
 
 // ═══════════════════════════════════════════════════
 // NAVEGAÇÃO
@@ -12536,8 +12206,6 @@ function startApp(){
       verificarAutoFollowups();
       // 3. Relatório semanal (segunda-feira)
       verificarRelatorioSemanal();
-      // 4. Auto-sync Google Drive (1x por dia, se configurado)
-      verificarAutoSyncGoogleDrive();
     },800);
   }
 }
