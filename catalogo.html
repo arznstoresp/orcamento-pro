@@ -1816,7 +1816,7 @@ $("precos").addEventListener("click",function(e){
   var ab=ABERTAS[p.id]=!ABERTAS[p.id]; l.querySelector(".det").hidden=!ab; l.querySelector("[data-pact=abrir]").setAttribute("aria-expanded",ab);
 });
 var app=null; try{ if(window.parent!==window&&typeof window.parent.receberDoGerador==="function") app=window.parent; }catch(e){}
-/* custos fixos do mês: vêm do Dashboard MEI do Orçamento Pro, só para leitura */
+/* custos fixos do mês: vêm da tela Resultado do Orçamento Pro, só para leitura */
 function lerFixos(){ try{ return app&&typeof app.resumoCustosFixos==="function"?app.resumoCustosFixos():null; }catch(e){ console.warn("[custos fixos]",e); return null; } }
 /* parte de cada venda que só paga os custos fixos, pela média de vendas */
 function margemFixos(f){ return f&&f.total>0&&f.mediaVendas>0?Math.ceil(f.total/f.mediaVendas*100):0; }
@@ -1830,7 +1830,7 @@ function renderFixos(){
       '<p class="hint">Ainda não há vendas aprovadas nos últimos meses fechados para calcular a margem que cobre esses custos.</p>')+
     (f.total>0&&f.coberto>0?'<p class="hint">As vendas aprovadas deste mês '+(f.coberto>=f.total?"já pagaram os custos fixos.":"já cobriram "+brl(f.coberto)+". Faltam "+brl(f.total-f.coberto)+".")+"</p>":"")+
     (f.semCusto?'<p class="hint">'+(f.semCusto===1?"1 venda aprovada sem custo ficou":f.semCusto+" vendas aprovadas sem custo ficaram")+" fora dessa conta. Clique em Informar custo, no Histórico.</p>":"")+
-    (f.total>f.das?"":'<p class="hint">Nenhum custo fixo cadastrado além do DAS. Cadastre em Dashboard MEI, Custos Fixos e Variáveis.</p>');
+    (f.total>f.das?"":'<p class="hint">Nenhum custo fixo cadastrado além do DAS. Cadastre em Resultado, Custos Fixos e Variáveis.</p>');
 }
 function renderResumo(){
   var v=0,vc=0,c=0,f=0; S.products.forEach(function(p){

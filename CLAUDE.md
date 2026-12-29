@@ -78,6 +78,9 @@ Não há roteador nem re-render por template. Todas as "telas" (`view-dash`,
 Ao adicionar uma tela nova: registrar o nome no array `views` de `showView()`,
 criar `<div id="view-nomedatela">`, botão `<button class="nb" id="nb-nomedatela" onclick="showView('nomedatela')">` na sidebar, e entrada em `acts{}`/`titles{}`.
 
+O menu tem 12 itens. Tela de uso menos frequente não ganha botão no menu: entra em `TELA_PAI` (qual item acende)
+e `ABAS_TELA` (abas no topo da tela). Máquinas é uma aba da Precificação e a DRE fica dentro de Resultado (`view-mei`).
+
 ## Modais: convenção de classe, não display
 
 Modais usam `className` em vez de `style.display`:
@@ -111,7 +114,7 @@ azul=informativo, amarelo=alerta. Reaproveitar as classes existentes
 ## Autenticação / permissões
 
 Não há servidor de autenticação. Há uma tela de PIN local (`initPIN`) e uma
-lista `idsRestritos` em `showView`-adjacent code que esconde itens de menu por
+lista `TELAS_RESTRITAS` (junto de `showView`) que esconde itens de menu por
 papel de usuário — é controle de acesso **apenas client-side** (não é uma
 barreira de segurança real, é UX para não confundir usuários com menos permissão).
 
