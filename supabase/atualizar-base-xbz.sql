@@ -73,9 +73,20 @@ begin
   v_pedido := net.http_get(
     url := 'https://api.minhaxbz.com.br:5001/api/clientes/GetListaDeProdutos',
     params := jsonb_build_object('cnpj', v_cnpj, 'token', v_token),
-    timeout_milliseconds := 180000);
+    timeout_milliseconds := 600000);
   insert into xbz.atualizacoes (pedido) values (v_pedido);
   return v_pedido;
+end $$;
+
+-- Chamada de hora em hora, das 6h às 12h: só pede se a lista do dia ainda não entrou
+create or replace function xbz.tentar() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from xbz.atualizacoes
+                 where situacao = 'aguardando'
+                    or (situacao = 'ok' and pedido_em >= date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' + interval '8 hours')) then
+    perform xbz.pedir();
+  end if;
 end $$;
 
 -- Guarda as credenciais no cofre do Supabase, agenda e já pede a primeira lista.
@@ -92,8 +103,8 @@ begin
     if v_id is null then perform vault.create_secret(r.valor, r.nome);
     else perform vault.update_secret(v_id, r.valor); end if;
   end loop;
-  -- 9h UTC = 6h em Brasília. A gravação confere a cada 5 minutos se há resposta pendente.
-  perform cron.schedule('xbz-pedir', '0 9 * * *', 'select xbz.pedir()');
+  -- 9h às 15h UTC = 6h às 12h em Brasília. A gravação confere a cada 5 minutos se há resposta pendente.
+  perform cron.schedule('xbz-pedir', '0 9-15 * * *', 'select xbz.tentar()');
   perform cron.schedule('xbz-gravar', '*/5 * * * *', 'select xbz.gravar()');
   perform xbz.pedir();
   return 'Tudo certo! A base fica pronta em até 10 minutos.';
