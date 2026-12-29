@@ -11032,7 +11032,7 @@ function pvSalvar(id,campo,valor){var v=pvLer(id);v[campo]=_pvVal(valor);pvGrava
 function pvSalvarLinha(id,i,campo,valor){
   var v=pvLer(id),l=v.linhas[i];if(!l)return;
   l[campo]=campo==='nome'?valor.trim():campo==='por'||typeof valor==='boolean'?valor:_pvVal(valor);
-  pvGravar(id,v,campo==='por');
+  pvGravar(id,v,campo==='por'||campo==='exata');
 }
 function pvSalvarPreco(id,i,faixa,valor){var v=pvLer(id),l=v.linhas[i];if(!l)return;l.precos=l.precos||{};l.precos[faixa]=_pvVal(valor);pvGravar(id,v);}
 function pvSalvarFaixa(id,i,j,campo,valor){var v=pvLer(id),f=v.linhas[i]&&(v.linhas[i].faixas||[])[j];if(!f)return;f[campo]=_pvVal(valor);pvGravar(id,v);}
@@ -11070,7 +11070,7 @@ function peRenderValores(abrir){
       if(!area)return r+PV_FAIXAS.map(function(f){return num(f===1?'1 a 49':f===1000?'1.000 ou mais':'A partir de '+f,(l.precos||{})[f],'pvSalvarPreco('+a+','+f+',this.value)','R$');}).join('')+'</div></div>';
       r+='<label>Como você paga<select onchange="'+cl('por')+'"><option value="metro"'+(m?' selected':'')+'>Por metro</option><option value="folha"'+(m?'':' selected')+'>Por folha</option></select></label>'+
         num(m?'Valor do metro (R$)':'Valor da folha (R$)',l.preco,cl('preco'))+num(m?'Largura do rolo (cm)':'Largura (cm)',l.larg,cl('larg'))+(m?'':num('Altura (cm)',l.alt,cl('alt')))+'</div>';
-      (l.faixas||[]).forEach(function(f,j){r+='<div class="pe-desc">'+num('Acima de ('+un+')',f.acima,'pvSalvarFaixa('+a+','+j+',\'acima\',this.value)')+num('Passa a custar (R$)',f.preco,'pvSalvarFaixa('+a+','+j+',\'preco\',this.value)')+'<button type="button" class="btn btn-out btn-sm" aria-label="Excluir faixa" onclick="pvTirarFaixa('+a+','+j+')">×</button></div>';});
+      (l.faixas||[]).forEach(function(f,j){r+='<div class="pe-desc">'+num((l.exata?'A partir de (':'Acima de (')+un+')',f.acima,'pvSalvarFaixa('+a+','+j+',\'acima\',this.value)')+num('Passa a custar (R$)',f.preco,'pvSalvarFaixa('+a+','+j+',\'preco\',this.value)')+'<button type="button" class="btn btn-out btn-sm" aria-label="Excluir faixa" onclick="pvTirarFaixa('+a+','+j+')">×</button></div>';});
       r+='<div class="pe-op">'+(m?cx('inteiro','Só vende metro inteiro'):'')+((l.faixas||[]).length?cx('exata','A quantidade exata já paga o preço menor'):'')+'<button type="button" class="btn btn-out btn-sm" onclick="pvNovaFaixa('+a+')">＋ Preço menor por quantidade</button></div>';
       return r+'</div>';
     }).join('')+'<button type="button" class="btn btn-out btn-sm" onclick="pvNovaLinha(\''+p.id+'\')">＋ Adicionar '+(area?'opção':'tipo ou tamanho')+'</button>';
