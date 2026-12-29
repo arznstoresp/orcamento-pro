@@ -432,6 +432,32 @@ table.cat td{padding:7px 6px;border-bottom:1px solid var(--dark-border);font-siz
   .lbl-hint{display:block;margin-left:0;margin-top:2px}
 }
 
+/* Celular: cada linha das tabelas vira um cartão, para nada ficar fora da tela.
+   A classe .cartoes e os nomes dos campos vêm de prepararTabelasCelular(). */
+@media (max-width:640px){
+  table.cartoes{min-width:0;display:block}
+  table.cartoes thead{display:none}
+  table.cartoes tbody{display:block}
+  table.cartoes tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--dark-border2)}
+  table.cartoes tbody td{display:block;width:auto;padding:0;border:none;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere;min-width:0}
+  table.cartoes tbody td::before{display:block;font-size:11px;font-weight:600;color:rgba(255,255,255,.5);margin-bottom:3px}
+  table.cartoes tbody td[colspan],table.cartoes tbody td.cel-largo{grid-column:1/-1}
+  table.cartoes tbody td select,table.cartoes tbody td input{max-width:100%!important}
+  /* tabelas que ordenam pelo título: os títulos continuam, como botões */
+  table.ordenavel thead{display:block}
+  table.ordenavel thead tr{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px;border-bottom:2px solid var(--brand)}
+  table.ordenavel thead th{display:none}
+  table.ordenavel thead th[onclick]{display:block;width:auto!important;border:1px solid var(--dark-border2);border-radius:8px;padding:9px 11px}
+  /* itens do orçamento e da nota: descrição na linha toda, números lado a lado */
+  table.itens.cartoes tbody tr{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  table.itens.cartoes tbody td{grid-column:span 2}
+  table.itens.cartoes td input,table.itens.cartoes td select{font-size:16px!important;padding:9px 10px!important;text-align:left!important}
+  table.itens.cartoes tbody td:has([data-f="desc"]){grid-column:1/-1}
+  table.itens.cartoes tbody td:first-child:not([colspan]){grid-column:1/span 5}
+  table.itens.cartoes tbody td:has(.del-btn){grid-column:6;grid-row:1;align-self:end;justify-self:end}
+  .del-btn{width:40px;height:40px;font-size:22px;color:rgba(255,255,255,.6)}
+}
+
 /* Celulares bem pequenos (até 380px) — ajustes finos extras */
 @media (max-width:380px){
   .dash-grid{grid-template-columns:1fr}
@@ -788,10 +814,11 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
 
     <!-- FORM -->
     <div id="view-form" style="display:none;min-height:100%;padding:0">
+      <div id="form-rascunho" class="info-box" role="status" style="display:none"></div>
       <div class="card">
         <div class="card-title">Cliente</div>
         <div class="g2">
-          <div><label class="lbl">Nome *</label><input id="cli-nome" placeholder="Nome completo ou razão social"></div>
+          <div><label class="lbl">Nome *</label><input id="cli-nome" placeholder="Nome completo ou razão social" list="cli-nome-lista" oninput="completarClienteCadastrado()"><datalist id="cli-nome-lista"></datalist><div id="cli-cadastro-aviso" role="status" style="display:none;font-size:12px;color:var(--dark-text2);margin-top:5px"></div></div>
           <div><label class="lbl">CPF / CNPJ</label><input id="cli-doc" placeholder="000.000.000-00" oninput="maskCpfCnpj(this)" maxlength="18"></div>
         </div>
         <div class="g2 mt">
@@ -3034,6 +3061,7 @@ function getItems(){
   });
 }
 function recalc(){
+  agendarRascunho();
   var items=getItems();
   document.querySelectorAll('#items-body tr:not(.cat-separator)').forEach(function(tr,i){
     var c=tr.querySelector('.sub-cell');if(c&&items[i])c.textContent=fmt(items[i].sub);
@@ -4098,14 +4126,67 @@ function importProdExcel(e){
 function getClientes(){try{return JSON.parse(localStorage.getItem('orcpro_clientes')||'[]');}catch(e){return[];}}
 function saveClientes(arr){carimbarRegistrosAlterados(arr,'orcpro_clientes');return gravarSeguro('orcpro_clientes',JSON.stringify(arr),'clientes');}
 
+// Orçamento: ao escolher um cliente já cadastrado, completa os dados dele.
+// Só preenche campo em branco; o que a pessoa digitou nunca é trocado sem ela pedir.
+var CAMPOS_CLIENTE=['doc','wpp','email','cep','end'];
+var _cliAuto=null;// o que foi preenchido sozinho: sai se o nome mudar para outra pessoa
+function atualizarListaClientesForm(){
+  var dl=ge('cli-nome-lista');if(!dl)return;
+  var vistos={};
+  dl.innerHTML=getClientes().filter(function(c){var k=_normNome(c.nome);if(!k||vistos[k])return false;vistos[k]=1;return true;})
+    .map(function(c){return'<option value="'+escHtml(c.nome)+'">';}).join('');
+}
+function dadosClienteCadastrado(nome){
+  var k=_normNome(nome);if(!k)return null;
+  var mesmos=getClientes().filter(function(c){return _normNome(c.nome)===k;}).sort(function(a,b){return(b.ultimoContato||'')<(a.ultimoContato||'')?-1:1;});
+  if(!mesmos.length)return null;
+  var d={nome:mesmos[0].nome,tipoPessoa:mesmos[0].tipoPessoa||'PF',ie:mesmos[0].ie||'',exigeNF:!!mesmos[0].exigeNF};
+  CAMPOS_CLIENTE.forEach(function(c){d[c]=mesmos[0][c]||'';});
+  // cadastros antigos não guardavam o CEP: usa o do último orçamento com o mesmo endereço
+  if(!d.cep){
+    var h=getHist().find(function(h){return h.cliente&&_normNome(h.cliente.nome)===k&&h.cliente.cep&&(!d.end||h.cliente.end===d.end);});
+    if(h){d.cep=h.cliente.cep;d.end=d.end||h.cliente.end||'';}
+  }
+  return d;
+}
+function _fiscalCliente(d){
+  setVal('cli-tipo-pessoa',d.tipoPessoa);setVal('cli-ie',d.ie);
+  var nf=ge('cli-exige-nf');nf.checked=d.exigeNF;nf._tocado=d.exigeNF||d.tipoPessoa==='PJ';onTipoPessoaChange();
+}
+function _avisoCliente(html){var a=ge('cli-cadastro-aviso');a.innerHTML=html||'';a.style.display=html?'block':'none';}
+function esquecerClienteAuto(){_cliAuto=null;_avisoCliente('');}
+function completarClienteCadastrado(){
+  if(_cliAuto){
+    CAMPOS_CLIENTE.forEach(function(c){if(_cliAuto[c]&&val('cli-'+c)===_cliAuto[c])setVal('cli-'+c,'');});
+    if(_cliAuto.fiscal)_fiscalCliente({tipoPessoa:'PF',ie:'',exigeNF:false});
+  }
+  esquecerClienteAuto();
+  var d=dadosClienteCadastrado(val('cli-nome'));if(!d)return;
+  var auto={},n=0,difere=false;
+  CAMPOS_CLIENTE.forEach(function(c){
+    if(!d[c])return;
+    var atual=val('cli-'+c).trim();
+    if(!atual){setVal('cli-'+c,d[c]);auto[c]=d[c];n++;}
+    else if(atual!==d[c])difere=true;
+  });
+  if(val('cli-tipo-pessoa')==='PF'&&!val('cli-ie')&&d.tipoPessoa==='PJ'){_fiscalCliente(d);auto.fiscal=true;n++;}
+  _cliAuto=auto;
+  _avisoCliente(difere?'Alguns dados aqui são diferentes do cadastro. <button type="button" class="btn btn-out btn-sm" onclick="usarDadosDoCadastro()">Usar os do cadastro</button>':n?'✅ Dados preenchidos pelo cadastro.':'');
+}
+function usarDadosDoCadastro(){
+  var d=dadosClienteCadastrado(val('cli-nome'));if(!d)return;
+  CAMPOS_CLIENTE.forEach(function(c){if(d[c])setVal('cli-'+c,d[c]);});
+  _fiscalCliente(d);_cliAuto=null;_avisoCliente('✅ Dados preenchidos pelo cadastro.');agendarRascunho();
+}
+
 function autoRegistrarCliente(){
   var nome=val('cli-nome');if(!nome)return;
-  var clientes=getClientes(),wpp=val('cli-wpp'),email=val('cli-email'),doc=val('cli-doc'),end=val('cli-end');
+  var clientes=getClientes(),wpp=val('cli-wpp'),email=val('cli-email'),doc=val('cli-doc'),end=val('cli-end'),cep=val('cli-cep');
   var tipoPessoa=val('cli-tipo-pessoa')||'PF',ie=val('cli-ie'),exigeNF=ge('cli-exige-nf')&&ge('cli-exige-nf').checked;
   var idx=clientes.findIndex(function(c){return c.nome.toLowerCase()===nome.toLowerCase()||(wpp&&c.wpp===wpp)||(email&&c.email===email);});
   var orcNum=val('orc-num');
-  if(idx>=0){var c=clientes[idx];c.wpp=wpp||c.wpp;c.email=email||c.email;c.doc=doc||c.doc;c.end=end||c.end;c.tipoPessoa=tipoPessoa;c.ie=ie||c.ie;c.exigeNF=exigeNF;c.orcamentos=c.orcamentos||[];if(orcNum&&c.orcamentos.indexOf(orcNum)<0)c.orcamentos.push(orcNum);if(!c.status||c.status==='Novo')c.status='Proposta enviada';c.ultimoContato=hoje();clientes[idx]=c;}
-  else clientes.push({id:'c'+Date.now(),nome:nome,wpp:wpp,email:email,doc:doc,end:end,tipoPessoa:tipoPessoa,ie:ie,exigeNF:exigeNF,status:'Proposta enviada',followup:'',obs:'',orcamentos:orcNum?[orcNum]:[],ultimoContato:hoje()});
+  if(idx>=0){var c=clientes[idx];c.wpp=wpp||c.wpp;c.email=email||c.email;c.doc=doc||c.doc;c.end=end||c.end;c.cep=cep||c.cep;c.tipoPessoa=tipoPessoa;c.ie=ie||c.ie;c.exigeNF=exigeNF;c.orcamentos=c.orcamentos||[];if(orcNum&&c.orcamentos.indexOf(orcNum)<0)c.orcamentos.push(orcNum);if(!c.status||c.status==='Novo')c.status='Proposta enviada';c.ultimoContato=hoje();clientes[idx]=c;}
+  else clientes.push({id:'c'+Date.now(),nome:nome,wpp:wpp,email:email,doc:doc,cep:cep,end:end,tipoPessoa:tipoPessoa,ie:ie,exigeNF:exigeNF,status:'Proposta enviada',followup:'',obs:'',orcamentos:orcNum?[orcNum]:[],ultimoContato:hoje()});
   saveClientes(clientes);
 }
 
@@ -4351,7 +4432,7 @@ function saveCliente(){
   var nome=val('mc-nome');if(!nome){var inp=ge('mc-nome');if(inp){inp.focus();inp.style.borderColor='var(--red)';setTimeout(function(){inp.style.borderColor='';},3000);}var d=ge('cli-modal-alertas');if(d){d.innerHTML='<div class="warn-box" style="margin-top:8px">Informe o nome do cliente.</div>';setTimeout(function(){if(d)d.innerHTML='';},4000);}return;}
   var clientes=getClientes(),editId=val('cli-edit-id');
   var cli={id:editId||'c'+Date.now(),nome:nome,doc:val('mc-doc'),wpp:val('mc-wpp'),email:val('mc-email'),status:val('mc-status'),followup:val('mc-followup'),obs:val('mc-obs'),ultimoContato:hoje(),orcamentos:[]};
-  if(editId){var idx=clientes.findIndex(function(x){return x.id===editId;});if(idx>=0){cli.orcamentos=clientes[idx].orcamentos||[];clientes[idx]=cli;}else clientes.push(cli);}
+  if(editId){var idx=clientes.findIndex(function(x){return x.id===editId;});if(idx>=0){cli.orcamentos=clientes[idx].orcamentos||[];clientes[idx]=Object.assign({},clientes[idx],cli);}else clientes.push(cli);}
   else clientes.push(cli);
   saveClientes(clientes);closeClienteModal();renderClientes();
 }
@@ -4530,6 +4611,8 @@ function salvarOrcamento(){
     var prazoAuto=calcularPrazoAutomatico();
     if(prazoAuto){setVal('prazo',prazoAuto);estado.prazo=prazoAuto;hist[idx>=0?idx:0]=estado;saveHist(hist);}
   }
+
+  marcarFormSalvo();
 
   // 7. Feedback visual de sucesso confirmado
   var btnFound=false;
@@ -4865,7 +4948,7 @@ function renderHistComDados(f,isFilter,filterLabel){
     // highlight se vencido e pendente
     var valDate=new Date((h.data||hoje2)+'T12:00');valDate.setDate(valDate.getDate()+(parseInt(h.validade)||3));
     var vencido=(h.status==='Aguardando aprovação'||h.status==='Em revisão')&&valDate<new Date();
-    var rowStyle=ehDuplicado?'background:rgba(251,146,60,.08);':(vencido?'background:#fff5f5;':'');
+    var rowStyle=ehDuplicado?'background:rgba(251,146,60,.08);':(vencido?'background:rgba(239,68,68,.1);':'');
     return'<tr style="'+rowStyle+'">'+
       '<td style="font-weight:700;color:var(--brand)">'+(ehDuplicado?'<span title="Número duplicado">🔶</span> ':'')+'#'+h.num+(vencido?' <span title="Vencido" style="color:var(--red)">⚠️</span>':'')+(ehDuplicado?' <button class="btn btn-brand btn-sm" style="padding:2px 7px;font-size:10px;margin-left:4px" onclick="renumerarUm(\''+h.id+'\')" title="Dar um número novo a este orçamento">🔢 Renumerar</button>':'')+'</td>'+
       '<td><strong style="font-size:13px">'+escHtml(h.cliente.nome||'—')+'</strong></td>'+
@@ -4966,7 +5049,7 @@ function updateHistStatus(id,status){
     if(status==='Aprovado'&&statusAnterior!=='Aprovado'){
       if(cfg.autoOS){
         // Auto-OS: abre modal diretamente
-        setTimeout(function(){previewOrcamento(id);setTimeout(function(){gerarOS();},200);},100);
+        setTimeout(function(){if(previewOrcamento(id)!==false)setTimeout(function(){gerarOS();},200);},100);
       } else {
         ofereceOS(id);
       }
@@ -4977,9 +5060,66 @@ function ofereceOS(id){
   _histOpOk('✅ Orçamento aprovado! <button class="btn btn-brand btn-sm" style="margin-left:8px" onclick="previewOrcamento(\''+id+'\')">Gerar OS agora</button>');
 }
 
+// Rascunho: o que está no formulário e ainda não foi salvo fica guardado só neste aparelho
+// (não vai para a nuvem) e volta se a página recarregar.
+var _formBase=null,_rascunhoTimer=null;
+function lerRascunho(){try{return JSON.parse(localStorage.getItem('orcpro_rascunho_form')||'null');}catch(e){return null;}}
+function apagarRascunho(){clearTimeout(_rascunhoTimer);localStorage.removeItem('orcpro_rascunho_form');}
+function _assinaturaForm(){
+  var e=capturarEstado();delete e.id;delete e.savedAt;delete e.num;delete e.custoCalc;delete e.margemCalc;
+  e.items=e.items.filter(function(i){return i.desc.trim()||i.price>0;}).map(function(i){return[i.desc,i.qty,i.unit,i.price,i.di,i.prazoItem,i.cat,i.ref||''];});
+  return JSON.stringify([e,ge('ocultar-total').checked]);
+}
+// Chamar quando o formulário fica igual ao que está salvo (ou limpo): dali em diante, mudança é rascunho
+function marcarFormSalvo(){_formBase=_assinaturaForm();apagarRascunho();avisoRascunho('');}
+function agendarRascunho(){if(_formBase===null)return;clearTimeout(_rascunhoTimer);_rascunhoTimer=setTimeout(guardarRascunho,400);}
+function guardarRascunho(){
+  clearTimeout(_rascunhoTimer);
+  if(_formBase===null)return false;
+  if(_assinaturaForm()===_formBase){localStorage.removeItem('orcpro_rascunho_form');return false;}
+  var h=window._editandoId&&getHist().find(function(o){return o.id===window._editandoId;});
+  var ant=lerRascunho(),versao=ant&&ant.editandoId===window._editandoId?ant.versao:h?h.atualizadoEm||h.savedAt||'':'';
+  var r={em:Date.now(),editandoId:window._editandoId||null,versao:versao,estado:capturarEstado(),numParcelas:val('num-parcelas'),ocultarTotal:ge('ocultar-total').checked,
+    precoAuto:Array.from(document.querySelectorAll('#items-body [data-f="price"]')).map(function(i){return i.getAttribute('data-price-auto');})};
+  try{localStorage.setItem('orcpro_rascunho_form',JSON.stringify(r));return true;}catch(e){return false;}// sem espaço: segue sem rascunho
+}
+function avisoRascunho(html){var a=ge('form-rascunho');a.innerHTML=html;a.style.display=html?'block':'none';}
+function restaurarRascunho(){
+  var r=lerRascunho();if(!r||!r.estado)return false;
+  var h=r.editandoId&&getHist().find(function(o){return o.id===r.editandoId;}),obs='';
+  window._editandoId=h?h.id:null;
+  // o salvo mudou depois (outro aparelho, status): o rascunho vira um orçamento novo para não apagar a mudança
+  if(r.editandoId&&(!h||(h.atualizadoEm||h.savedAt||'')!==r.versao)){
+    window._editandoId=null;r.estado.num=nextNum();r.estado.status='Aguardando aprovação';
+    obs=h?' O orçamento #'+escHtml(h.num)+' foi alterado depois deste rascunho, então ele ficou separado, com o número #'+escHtml(r.estado.num)+'.':' O orçamento original foi excluído, então ele ficou com o número #'+escHtml(r.estado.num)+'.';
+  }
+  preencherForm(r.estado);
+  setVal('num-parcelas',r.numParcelas||'');ge('ocultar-total').checked=!!r.ocultarTotal;
+  document.querySelectorAll('#items-body [data-f="price"]').forEach(function(i,n){if(r.precoAuto&&r.precoAuto[n])i.setAttribute('data-price-auto',r.precoAuto[n]);});
+  recalc();
+  _formBase='';// continua sendo rascunho até salvar ou começar outro
+  guardarRascunho();
+  avisoRascunho('Recuperamos o orçamento que não tinha sido salvo ('+new Date(r.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+').'+obs+' <button class="btn btn-out btn-sm" style="margin-left:8px" onclick="limparForm()">Começar outro</button>');
+  return true;
+}
+window.addEventListener('pagehide',guardarRascunho);
+document.addEventListener('visibilitychange',function(){if(document.hidden)guardarRascunho();});
+['input','change'].forEach(function(ev){ge('view-form').addEventListener(ev,agendarRascunho);});
+
 function editarOrcamento(id){
   var h=getHist().find(function(x){return x.id===id;});if(!h)return;
+  if(window._confirmarTrocaForm!==id&&guardarRascunho()){
+    var pend=lerRascunho();
+    window._confirmarTrocaForm=id;setTimeout(function(){if(window._confirmarTrocaForm===id)window._confirmarTrocaForm=null;},8000);
+    _showToastGlobal('⚠️ O orçamento '+(pend.estado.cliente.nome?'de '+escHtml(pend.estado.cliente.nome):'#'+escHtml(pend.estado.num))+' ainda não foi salvo. <button class="btn btn-brand btn-sm" style="margin-left:8px" onclick="showView(\'form\')">Voltar a ele</button> <button class="btn btn-danger btn-sm" onclick="editarOrcamento(\''+id+'\')">Descartar e abrir o outro</button>','erro',8000);
+    return false;
+  }
+  window._confirmarTrocaForm=null;
   window._editandoId=id;
+  preencherForm(h);marcarFormSalvo();showView('form');
+}
+function preencherForm(h){
+  esquecerClienteAuto();
   setVal('cli-nome',h.cliente.nome);setVal('cli-doc',h.cliente.doc);setVal('cli-wpp',h.cliente.wpp);
   setVal('cli-email',h.cliente.email);setVal('cli-cep',h.cliente.cep||'');setVal('cli-end',h.cliente.end);
   if(ge('cli-tipo-pessoa')){ge('cli-tipo-pessoa').value=h.cliente.tipoPessoa||'PF';}
@@ -4999,10 +5139,12 @@ function editarOrcamento(id){
     if(it.ref||it.price>0)tr.querySelector('[data-f="price"]').setAttribute('data-price-auto','0');// mudar a quantidade não troca o preço já combinado
   });
   if(h.parcelas){localStorage.setItem('orcpro_parcelas_tmp',JSON.stringify(h.parcelas));setVal('num-parcelas',h.parcelas.n);calcParcelas();}
-  else{localStorage.removeItem('orcpro_parcelas_tmp');ge('parcelas-preview').style.display='none';}
-  recalc();showView('form');
+  else{localStorage.removeItem('orcpro_parcelas_tmp');setVal('num-parcelas','');ge('parcelas-preview').style.display='none';}
+  ge('ocultar-total').checked=false;
+  recalc();
 }
-function previewOrcamento(id){editarOrcamento(id);setTimeout(function(){showView('preview');},60);}
+// Devolve false se havia outro orçamento sem salvar no formulário e a pessoa ainda vai decidir
+function previewOrcamento(id){if(editarOrcamento(id)===false)return false;setTimeout(function(){showView('preview');},60);}
 function deletarOrcamento(id){
   var h=getHist().find(function(x){return x.id===id;});
   var nome=h&&h.num?'#'+h.num+(h.cliente&&h.cliente.nome?' — '+h.cliente.nome:''):'este orçamento';
@@ -10103,7 +10245,7 @@ function limparForm(){
   ge('items-body').innerHTML='';iid=0;
   setVal('orc-num',nextNum());setVal('orc-data',hoje());setVal('orc-val','3');
   var cfg=getCfg();if(cfg.termos)setVal('termos',cfg.termos);else setVal('termos','');
-  onPgtoChange();
+  esquecerClienteAuto();onPgtoChange();recalc();marcarFormSalvo();
 }
 
 // ═══════════════════════════════════════════════════
@@ -11486,6 +11628,7 @@ function showView(name){
   };
   ge('tb-actions').innerHTML=acts[name]||'';
   if(name==='gerador'){try{ge('iframe-gerador').contentWindow.aoMostrarGerador();}catch(e){}}// ainda carregando
+  if(name==='form')atualizarListaClientesForm();
   if(name==='preview')buildPreview();
   if(name==='config'){fillConfigForm();renderFuncs();renderStorageMeter();}
   if(name==='cat')renderCat();
@@ -11520,6 +11663,24 @@ function showView(name){
   }
   // Tela nova pode ter campos que ainda não existiam quando a proteção rodou da 1ª vez
   aplicarProtecaoAutofill();
+}
+
+// No celular cada linha de tabela vira cartão (CSS .cartoes); aqui os títulos das colunas viram os nomes dos campos.
+// Tabelas de comparar meses (DRE e resumo do MEI) continuam como tabela, com rolagem para o lado.
+function prepararTabelasCelular(){
+  if(ge('css-cartoes'))return;
+  var css='';
+  document.querySelectorAll('table.cat,table.itens').forEach(function(t){
+    var corpo=t.tBodies[0];if(!corpo||!corpo.id||['dre-body','mei-meses-body'].indexOf(corpo.id)>=0)return;
+    t.classList.add('cartoes');
+    if(t.querySelector('th[onclick]'))t.classList.add('ordenavel');
+    t.querySelectorAll('thead th').forEach(function(th,i){
+      var nome=Array.from(th.childNodes).filter(function(n){return n.nodeType===3;}).map(function(n){return n.textContent;}).join(' ').trim();
+      var td='#'+corpo.id+' td:nth-child('+(i+1)+'):not([colspan])';
+      css+=nome?td+'::before{content:'+JSON.stringify(nome)+'}':t.classList.contains('cat')?td+'{grid-column:1/-1}':'';
+    });
+  });
+  var st=document.createElement('style');st.id='css-cartoes';st.textContent='@media (max-width:640px){'+css+'}';document.head.appendChild(st);
 }
 
 // ═══════════════════════════════════════════════════
@@ -11884,6 +12045,8 @@ function startApp(){
   setVal('orc-val','3');
   var cfg=getCfg();if(cfg.termos)setVal('termos',cfg.termos);
   atualizarVendedoresList();
+  prepararTabelasCelular();
+  if(!restaurarRascunho())marcarFormSalvo();
   // Proteção: só considera "primeira vez" se realmente não houver NENHUM dado salvo.
   // Evita mostrar a tela de boas-vindas por engano quando cfg.nome falha em carregar
   // momentaneamente (ex: timing de carregamento), mas os dados continuam intactos.
