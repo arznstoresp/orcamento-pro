@@ -72,6 +72,15 @@ Integrações externas são opcionais e não substituem o `localStorage`:
 - Aviso de estoque tem um critério só, `estoqueAbaixo(qtd,min)`: abaixo do mínimo, e mínimo 0 = sem aviso. Contar por produto (`produtoAbaixoDoMinimo`).
 - Pode haver mais de um produto com o mesmo nome (um por cor): procurar a variação em todos.
 
+## Roupas: um cadastro por modelo, grade de cor por tamanho
+
+- Cada variação é uma cor num tamanho, com `estoqueQtd`, `custo`, `varejo` e `atacado` próprios (vazio = valor do produto). Não criar um produto por cor.
+- `temGrade(p)` decide a tela em grade (`gradeHTML`/`lerGrade`), a mesma no cadastro, na compra, na venda e na contagem.
+- Achar variação sempre por `acharVariacao`/`obterVariacao` (ignoram acento, maiúscula e modelo Adulto/Plus Size); custo por `custoVariacao`.
+- `nomesAntigos` no produto liga ao cadastro único as vendas e notas feitas com o nome antigo.
+- A nota de compra atualiza o custo daquele tamanho; venda já salva mantém o custo dela.
+- Venda de roupa sem tamanho escrito não baixa estoque: fica `_tamanhosPendentes` até a pessoa informar.
+
 ## Navegação: SPA de view única, tudo no DOM
 
 Não há roteador nem re-render por template. Todas as "telas" (`view-dash`,

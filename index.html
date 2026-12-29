@@ -235,6 +235,18 @@ table.cat td{padding:7px 6px;border-bottom:1px solid var(--dark-border);font-siz
 /* MODAL */
 .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:1000;align-items:center;justify-content:center}
 .modal-overlay.open{display:flex}
+/* Grade cor x tamanho: uma faixa por cor, um campo por tamanho */
+.grade-cor{background:rgba(255,255,255,.04);border:1px solid var(--dark-border2);border-radius:8px;padding:9px 12px;margin-bottom:8px}
+.grade-cor-nome{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;color:#F0F0F5;margin-bottom:6px}
+.grade-cor-nome span{font-size:11px;font-weight:400;color:rgba(255,255,255,.45)}
+.grade-tams{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px}
+.grade-cel{display:block;text-align:center;min-width:0}
+.grade-cel b{display:block;font-size:11px;font-weight:600;color:rgba(255,255,255,.6);margin-bottom:2px}
+.grade-cel input{width:100%;text-align:center;padding:6px 2px;font-size:14px;-moz-appearance:textfield}
+.grade-cel input::-webkit-inner-spin-button,.grade-cel input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.grade-cel small{display:block;font-size:10px;color:rgba(255,255,255,.4);margin-top:2px}
+.grade-cel.baixo input{border-color:var(--red-border)}
+.grade-cel.baixo small{color:var(--red)}
 .modal{background:var(--dark-card);border:1px solid var(--dark-border2);border-radius:16px;padding:22px;width:500px;max-width:96vw;box-shadow:0 24px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.04);max-height:93vh;overflow-y:auto}
 .modal .lbl{color:rgba(255,255,255,.65);font-weight:600}
 .modal input,.modal select,.modal textarea{background:var(--dark-card2);border:1px solid var(--dark-border2);color:#F5F5F8}
@@ -2120,18 +2132,47 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
 </div>
 
 <div class="modal-overlay" id="modal-escolher-variacao">
-  <div class="modal" style="width:460px">
+  <div class="modal" style="width:620px">
     <div class="modal-title">🎨 Escolha a variação</div>
     <input type="hidden" id="escolher-var-prod-id">
     <input type="hidden" id="escolher-var-destino">
     <p style="font-size:13px;color:rgba(255,255,255,.6);margin-bottom:10px" id="escolher-var-nome-produto"></p>
     <div id="escolher-var-lista" style="display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto"></div>
-    <div class="modal-footer"><button class="btn btn-out" onclick="closeEscolherVariacaoModal()">Cancelar</button></div>
+    <div class="modal-footer"><button class="btn btn-out" onclick="closeEscolherVariacaoModal()">Cancelar</button><button class="btn btn-brand" id="escolher-var-add" onclick="confirmarGradeVenda()">Adicionar</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-tamanhos-venda" style="z-index:1020">
+  <div class="modal" style="width:620px">
+    <div class="modal-title">👕 Quais tamanhos saíram?</div>
+    <input type="hidden" id="tam-venda-id">
+    <p style="font-size:13px;color:rgba(255,255,255,.6);margin-bottom:10px" id="tam-venda-info"></p>
+    <div id="tam-venda-lista" style="max-height:420px;overflow-y:auto"></div>
+    <div id="tam-venda-alertas"></div>
+    <div class="modal-footer" style="flex-wrap:wrap">
+      <button class="btn btn-out" onclick="dispensarTamanhosVenda()">Não saiu do meu estoque</button>
+      <button class="btn btn-out" onclick="closeTamanhosVendaModal()">Depois</button>
+      <button class="btn btn-brand" onclick="salvarTamanhosVenda()">💾 Dar baixa</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-nota-grade" style="z-index:1010">
+  <div class="modal" style="width:640px">
+    <div class="modal-title">▦ Compra por cor e tamanho</div>
+    <label class="lbl">Produto</label><select id="nota-grade-prod" onchange="renderNotaGrade()"></select>
+    <div id="nota-grade-lista" style="max-height:400px;overflow-y:auto;margin-top:10px"></div>
+    <div style="display:flex;gap:8px;margin-top:6px"><input id="nota-grade-cor" placeholder="Outra cor (ex: Verde)" autocomplete="off" data-protegido-autofill="1"><button class="btn btn-out btn-sm" style="flex-shrink:0" onclick="addCorNotaGrade()">＋ Cor</button></div>
+    <div id="nota-grade-alertas"></div>
+    <div class="modal-footer">
+      <button class="btn btn-out" onclick="closeNotaGradeModal()">Cancelar</button>
+      <button class="btn btn-brand" onclick="confirmarNotaGrade()">Colocar na nota</button>
+    </div>
   </div>
 </div>
 
 <div class="modal-overlay" id="modal-ajuste-estoque-var" style="z-index:1010">
-  <div class="modal" style="width:520px">
+  <div class="modal" style="width:620px">
     <div class="modal-title">📦 Acertar estoque</div>
     <input type="hidden" id="ajuste-estoque-prod-id">
     <p style="font-size:13px;color:rgba(255,255,255,.6);margin-bottom:10px" id="ajuste-estoque-nome-produto"></p>
@@ -2397,6 +2438,7 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
         </table>
       </div>
       <button class="add-row" onclick="addNotaItem()">＋ Adicionar item</button>
+      <button class="add-row" id="btn-nota-grade" onclick="abrirNotaGrade()">▦ Lançar por cor e tamanho</button>
     </div>
 
     <div class="totals-box mt">
@@ -2405,7 +2447,7 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
 
     <div class="mt"><label class="lbl">Observações</label><textarea id="nota-obs" style="min-height:44px" placeholder="Opcional..."></textarea></div>
 
-    <div class="info-box mt" style="margin-bottom:0">✅ Ao salvar: a quantidade entra automaticamente no estoque de cada produto (ou da variação específica) e o valor total é lançado como despesa em "Matéria-prima / Insumos" em Resultado.</div>
+    <div class="info-box mt" style="margin-bottom:0">✅ Ao salvar: a quantidade entra no estoque da cor e do tamanho certos, o custo desse tamanho passa a ser o desta compra e o valor total é lançado como despesa em "Matéria-prima / Insumos" em Resultado.</div>
 
     <div id="nota-alertas"></div>
     <div class="modal-footer">
@@ -3021,10 +3063,19 @@ function autoPrecoItem(id){
   precoInput.value=calcularPrecoComAtacado(prod,qty).toFixed(2);
 }
 function removeItem(id){var r=ge('r'+id);if(r)r.remove();recalc();}
+// Produto da linha com o custo do tamanho certo, mesmo quando a cor e o tamanho foram digitados à mão
+function produtoDaLinha(prods,desc){
+  var direto=prods.find(function(p){return p.nome===desc;});
+  if(direto||!desc)return direto;
+  var a=resolverProdutoEVariacaoPorDescricao(desc,prods);
+  return a.produto?Object.assign({},a.produto,{custo:custoVariacao(a.produto,a.variacao),_peloTexto:true}):undefined;
+}
 // Custo unitário de um item na venda. O cadastro da caneca guarda só a peça em branco; na venda entra também
 // a sublimação completa (Meus valores), menos nas canecas com "Lisa" no nome. Custo já salvo na venda não muda.
 function custoUnitVenda(prod,nome,tr){
-  var salvo=parseFloat(tr.getAttribute('data-custo'))||0,base=Math.max(prod?parseFloat(prod.custo)||0:0,salvo);
+  var salvo=parseFloat(tr.getAttribute('data-custo'))||0;
+  if(prod&&prod._peloTexto&&salvo>0)return salvo;// custo do dia da venda não muda com a compra seguinte
+  var base=Math.max(prod?parseFloat(prod.custo)||0:0,salvo);
   if(!prod||prod.cat!=='Canecas'||!(base>0)||/\blisas?\b/i.test(nome)||(salvo>0&&tr.getAttribute('data-custo-salvo')===nome))return base;
   return sublConsumiveis(sublLer())>0?+(base+sublCusto(1,base,true).un).toFixed(2):base;
 }
@@ -3035,7 +3086,7 @@ function getItems(){
     var qty=parseFloat(g('qty'))||0,price=parseFloat(g('price'))||0,di=parseFloat(g('di'))||0;
     var sub=qty*price*(1-di/100);
     // tenta pegar custo do produto pelo nome
-    var prod=prods.find(function(p){return p.nome===g('desc');});
+    var prod=produtoDaLinha(prods,g('desc'));
     var item={desc:g('desc'),qty:qty,unit:g('unit')||'un',price:price,di:di,sub:sub,prazoItem:g('prazo'),cat:g('cat'),custo:custoUnitVenda(prod,g('desc'),tr)*qty};
     if(tr._ref)item.ref=tr._ref;
     return item;
@@ -3169,6 +3220,65 @@ function getPrecoEfetivoVariacao(produto,variacao,tipo){
   if(variacao&&variacao[tipo]!=null)return variacao[tipo];
   return produto[tipo]||0;
 }
+// ── Grade cor x tamanho ──
+// Um cadastro por modelo de roupa; cada variação é uma cor num tamanho, com estoque, custo e preço próprios.
+var ORDEM_TAMANHOS=['PP','P','M','G','GG','XG','EXG','G1','G2','G3','52','54','56','ÚNICO'];
+function _normTam(t){return String(t||'').toUpperCase().replace(/\s+/g,'');}
+function ordenarTamanhos(lista){
+  function peso(t){var n=_normTam(t),i=ORDEM_TAMANHOS.indexOf(n);return i>=0?100+i:(/^\d+$/.test(n)?+n:500);}
+  return lista.slice().sort(function(a,b){return peso(a)-peso(b);});
+}
+function _unicos(arr){return arr.filter(function(x,i){return x&&arr.indexOf(x)===i;});}
+function temGrade(p){
+  var vistos={};
+  return!!(p&&p.variacoes&&p.variacoes.length)&&p.variacoes.every(function(v){
+    var k=_normNome(v.cor)+'|'+_normTam(v.tamanho);
+    if(!v.tamanho||vistos[k])return false;
+    return vistos[k]=true;
+  });
+}
+function custoVariacao(p,v){return v&&v.custo!=null?v.custo:(parseFloat(p.custo)||0);}
+// Adulto e Plus Size só repetem o que o tamanho já diz; Baby Look e Infantil são outra peça
+function _modeloCombina(a,b){
+  a=_normNome(a);b=_normNome(b);var neutros=['','unisex','adulto','plus size'];
+  return a===b||(neutros.indexOf(a)>=0&&neutros.indexOf(b)>=0);
+}
+// Acha a variação sem depender de maiúscula, acento, espaço ou do modelo digitado
+function acharVariacao(p,cor,tamanho,modelo){
+  var l=(p.variacoes||[]).filter(function(v){return _normNome(v.cor)===_normNome(cor)&&_normTam(v.tamanho)===_normTam(tamanho)&&_modeloCombina(v.modelo,modelo);});
+  return l.find(function(v){return _normNome(v.modelo)===_normNome(modelo);})||l[0]||null;
+}
+function obterVariacao(p,cor,tamanho,modelo){
+  var v=acharVariacao(p,cor,tamanho,modelo);
+  if(v)return v;
+  if(!p.variacoes)p.variacoes=[];
+  // mesma cor, tamanho e modelo já escritos no cadastro: usa a mesma escrita e o mesmo preço do tamanho
+  var mesmaCor=p.variacoes.find(function(x){return _normNome(x.cor)===_normNome(cor);}),mesmoTam=p.variacoes.find(function(x){return _normTam(x.tamanho)===_normTam(tamanho)&&_modeloCombina(x.modelo,modelo);});
+  v={id:'var'+Date.now()+Math.random().toString(36).substr(2,5),cor:mesmaCor?mesmaCor.cor:String(cor||'').trim(),tamanho:mesmoTam?mesmoTam.tamanho:String(tamanho||'').trim(),
+    modelo:modelo||(mesmoTam?mesmoTam.modelo:'')||'',varejo:mesmoTam?mesmoTam.varejo:null,atacado:mesmoTam?mesmoTam.atacado:null,custo:mesmoTam&&mesmoTam.custo!=null?mesmoTam.custo:null,estoqueQtd:0};
+  p.variacoes.push(v);
+  return v;
+}
+// o: valor(v) = o que já vem no campo; dica(v) = texto embaixo; baixo(v) = destacar; soExistentes = sem campo para o que não há
+function gradeHTML(p,o){
+  var cores=_unicos(p.variacoes.map(function(v){return v.cor||'';})).concat(o.coresExtras||[]);
+  if(p.variacoes.some(function(v){return!v.cor;}))cores.unshift('');
+  var tams=ordenarTamanhos(_unicos(p.variacoes.map(function(v){return v.tamanho;})));
+  return cores.map(function(cor){
+    var daCor=p.variacoes.filter(function(v){return(v.cor||'')===cor;}),tot=daCor.reduce(function(a,v){return a+(parseFloat(v.estoqueQtd)||0);},0);
+    return'<div class="grade-cor"><div class="grade-cor-nome">'+escHtml(cor||'Sem cor')+'<span>'+tot+' em estoque</span></div><div class="grade-tams">'+tams.map(function(t){
+      var v=daCor.find(function(x){return x.tamanho===t;});
+      if(!v&&o.soExistentes)return'';
+      var ini=v&&o.valor?o.valor(v):'',baixo=v&&o.baixo&&o.baixo(v);
+      return'<label class="grade-cel'+(baixo?' baixo':'')+'"><b>'+escHtml(t)+'</b><input type="number" inputmode="numeric" min="0" step="1" value="'+ini+'" data-var-id="'+(v?v.id:'')+'" data-cor="'+escHtml(cor)+'" data-tam="'+escHtml(t)+'" autocomplete="off" data-protegido-autofill="1"'+(o.oninput?' oninput="'+o.oninput+'"':'')+'>'+(o.dica?'<small>'+(v?o.dica(v):'novo')+'</small>':'')+'</label>';
+    }).join('')+'</div></div>';
+  }).join('');
+}
+function lerGrade(el){
+  return Array.from(el.querySelectorAll('input[data-tam]')).filter(function(i){return parseFloat(i.value)>0;}).map(function(i){
+    return{variacaoId:i.getAttribute('data-var-id'),cor:i.getAttribute('data-cor'),tamanho:i.getAttribute('data-tam'),qty:parseFloat(i.value)};
+  });
+}
 function getVariacaoPorId(produto,variacaoId){
   if(!produto.variacoes)return null;
   return produto.variacoes.find(function(v){return v.id===variacaoId;})||null;
@@ -3185,7 +3295,8 @@ function abrirAjusteEstoque(produtoId){
   ge('ajuste-estoque-nome-produto').textContent=produto.nome;
   setVal('ajuste-estoque-min',min);
   var lista=ge('ajuste-estoque-lista');
-  lista.innerHTML=linhas.map(function(v){
+  if(temGrade(produto))lista.innerHTML=gradeHTML(produto,{valor:function(v){return parseFloat(v.estoqueQtd)||0;},baixo:function(v){return estoqueAbaixo(v.estoqueQtd,min);}});
+  else lista.innerHTML=linhas.map(function(v){
     var qtd=parseFloat(v.estoqueQtd)||0;
     var baixo=estoqueAbaixo(qtd,min);
     return'<div style="display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.04);border:1px solid '+(baixo?'var(--red-border)':'var(--dark-border2)')+';border-radius:8px;padding:9px 12px">'+
@@ -3209,6 +3320,11 @@ function salvarAjusteEstoqueVariacoes(){
   inputs.forEach(function(inp){
     var varId=inp.getAttribute('data-var-id');
     var alvo=varId?(prod.variacoes||[]).find(function(v){return v.id===varId;}):prod;
+    // tamanho que ainda não existia nessa cor: passa a existir quando há quantidade
+    if(!varId&&inp.getAttribute('data-tam')){
+      if(!(parseFloat(inp.value)>0))return;
+      alvo=obterVariacao(prod,inp.getAttribute('data-cor'),inp.getAttribute('data-tam'));varId=alvo.id;
+    }
     if(!alvo)return;
     var novoValor=Math.max(0,parseFloat(inp.value)||0),anterior=parseFloat(alvo.estoqueQtd)||0;
     if(novoValor===anterior)return;
@@ -3348,6 +3464,8 @@ function renderCat(){
       '<span>📦 <strong>'+nBaixos+' produto'+(nBaixos===1?'':'s')+' para repor</strong></span>'+
       '<span style="display:flex;gap:6px"><button class="btn btn-out btn-sm" onclick="abrirEstoqueBaixoModal()">👁 Ver</button> <button class="btn btn-brand btn-sm" onclick="abrirRelatorioCompraPorCategoria()">📋 Lista de compra</button></span>'+
     '</div>':'';
+    var semTam=vendasSemTamanho();
+    if(semTam.length)alertEl.innerHTML+='<div class="warn-box" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span>👕 <strong>'+semTam.length+' venda'+(semTam.length===1?'':'s')+' sem o tamanho</strong>: o estoque ainda não baixou</span><button class="btn btn-brand btn-sm" onclick="abrirTamanhosVenda(\''+semTam[0].id+'\')">Informar tamanhos</button></div>';
   }
 
   var visiveis=fatiarLista('cat-body',f,[q,catFiltro,soBaixo,_catSortCol,_catSortDir].join('|'),renderCat);
@@ -3812,7 +3930,7 @@ function gerarGradeVariacoes(){
   _prodVariacoesGrade=combinacoes.map(function(combo){
     var chave=combo.map(function(c){return c.valor;}).join(' / ');
     var ant=anteriores[chave]||{};
-    var v={_chave:chave,estoqueQtd:ant.estoqueQtd||0,varejo:ant.varejo!=null?ant.varejo:null,atacado:ant.atacado!=null?ant.atacado:null};
+    var v={_chave:chave,estoqueQtd:ant.estoqueQtd||0,varejo:ant.varejo!=null?ant.varejo:null,atacado:ant.atacado!=null?ant.atacado:null,custo:ant.custo!=null?ant.custo:null,custoData:ant.custoData};
     // mapeia para os campos antigos (cor/tamanho/modelo) para compatibilidade
     combo.forEach(function(c){
       var n=c.opcao.toLowerCase();
@@ -3831,13 +3949,14 @@ function gerarGradeVariacoes(){
 function renderGradeVariacoes(){
   var el=ge('prod-variacoes-grade');if(!el)return;
   if(!_prodVariacoesGrade.length){el.innerHTML='';return;}
-  var el2=ge('prod-controla-estoque');
+  if(renderGradeCorTamanho(el))return;
   var linhas=_prodVariacoesGrade.map(function(v,i){
     return'<tr style="border-bottom:1px solid var(--dark-border2)">'+
       '<td style="padding:7px 8px;font-size:12px;font-weight:600;color:#F0F0F5">'+v._chave+
         (v._foraDoPadrao?'<div style="font-size:10px;font-weight:400;color:var(--yellow)">⚠️ Tamanho e modelo não combinam — zere o estoque e salve para remover</div>':'')+'</td>'+
       '<td style="padding:5px 6px"><input type="number" value="'+(v.estoqueQtd||0)+'" min="0" step="1" style="width:70px;font-size:12px;padding:5px 7px" oninput="atualizarVarGrade('+i+',\'estoqueQtd\',this.value)"></td>'+
       '<td style="padding:5px 6px"><input type="number" value="'+(v.varejo!=null?v.varejo:'')+'" placeholder="base" min="0" step="0.01" style="width:80px;font-size:12px;padding:5px 7px" oninput="atualizarVarGrade('+i+',\'varejo\',this.value)"></td>'+
+      '<td style="padding:5px 6px"><input type="number" value="'+(v.custo!=null?v.custo:'')+'" placeholder="base" min="0" step="0.01" style="width:80px;font-size:12px;padding:5px 7px" oninput="atualizarVarGrade('+i+',\'custo\',this.value)"></td>'+
     '</tr>';
   }).join('');
   el.innerHTML='<div style="font-size:12px;font-weight:700;color:var(--brand);margin-bottom:8px">✨ '+_prodVariacoesGrade.length+' combinaç'+(_prodVariacoesGrade.length>1?'ões':'ão')+' gerada'+(_prodVariacoesGrade.length>1?'s':'')+' automaticamente</div>'+
@@ -3845,9 +3964,32 @@ function renderGradeVariacoes(){
     '<thead><tr style="border-bottom:2px solid var(--dark-border2)">'+
       '<th style="text-align:left;padding:6px 8px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.4)">Variação</th>'+
       '<th style="text-align:left;padding:6px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.4)">Estoque</th>'+
-      '<th style="text-align:left;padding:6px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.4)">Preço varejo</th>'+
+      '<th style="text-align:left;padding:6px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.4)">Preço de venda</th>'+
+      '<th style="text-align:left;padding:6px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.4)">Custo</th>'+
     '</tr></thead><tbody>'+linhas+'</tbody></table></div>'+
-    '<div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:6px">Deixe o preço em branco para usar o preço base do produto. O estoque de cada variação é somado no total.</div>';
+    '<div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:6px">Deixe preço e custo em branco para usar os do produto. O estoque de cada variação é somado no total.</div>';
+}
+// Roupas: estoque numa faixa por cor e, embaixo, custo e preço por tamanho (valem para todas as cores)
+function renderGradeCorTamanho(el){
+  var g=_prodVariacoesGrade,p={variacoes:g.map(function(v,i){return Object.assign({},v,{id:'i'+i});})};
+  if(!temGrade(p)||g.some(function(v){return v._foraDoPadrao;}))return false;
+  var tams=ordenarTamanhos(_unicos(g.map(function(v){return v.tamanho;})));
+  function linha(campo,titulo){
+    return'<div class="grade-cor"><div class="grade-cor-nome">'+titulo+'</div><div class="grade-tams">'+tams.map(function(t){
+      var vs=_unicos(g.filter(function(v){return v.tamanho===t;}).map(function(v){return v[campo]==null?'base':String(v[campo]);}));
+      return'<label class="grade-cel"><b>'+escHtml(t)+'</b><input type="number" min="0" step="0.01" data-campo="'+campo+'" data-tamanho="'+escHtml(t)+'" value="'+(vs.length===1&&vs[0]!=='base'?vs[0]:'')+'" placeholder="'+(vs.length>1?'varia':'base')+'" autocomplete="off" data-protegido-autofill="1" oninput="atualizarTamGrade(this)"></label>';
+    }).join('')+'</div></div>';
+  }
+  el.innerHTML='<div style="font-size:12px;font-weight:700;color:var(--brand);margin-bottom:8px">Estoque por cor e tamanho</div>'+
+    gradeHTML(p,{valor:function(v){return parseFloat(v.estoqueQtd)||0;},soExistentes:true})+
+    '<div style="font-size:12px;font-weight:700;color:var(--brand);margin:12px 0 8px">Custo e preço por tamanho <span style="font-weight:400;color:rgba(255,255,255,.45)">— em branco usa o valor do produto</span></div>'+
+    linha('custo','Custo (o que você paga)')+linha('varejo','Venda no varejo')+linha('atacado','Venda no atacado');
+  el.querySelectorAll('input[data-var-id]').forEach(function(inp){inp.oninput=function(){atualizarVarGrade(+inp.getAttribute('data-var-id').slice(1),'estoqueQtd',inp.value);};});
+  return true;
+}
+function atualizarTamGrade(inp){
+  var campo=inp.getAttribute('data-campo'),t=inp.getAttribute('data-tamanho');
+  _prodVariacoesGrade.forEach(function(v,i){if(v.tamanho===t)atualizarVarGrade(i,campo,inp.value);});
 }
 function atualizarVarGrade(i,campo,valor){
   if(!_prodVariacoesGrade[i])return;
@@ -3859,7 +4001,7 @@ function atualizarVarGrade(i,campo,valor){
 function getVariacoesShopify(){
   // Combinação fora do padrão com estoque zerado é descartada ao salvar
   return _prodVariacoesGrade.filter(function(v){return !v._foraDoPadrao||v.estoqueQtd>0;}).map(function(v){
-    return{cor:v.cor||'',tamanho:v.tamanho||'',modelo:v.modelo||'',varejo:v.varejo,atacado:v.atacado,estoqueQtd:v.estoqueQtd||0,_chave:v._chave};
+    return{cor:v.cor||'',tamanho:v.tamanho||'',modelo:v.modelo||'',varejo:v.varejo,atacado:v.atacado,custo:v.custo,custoData:v.custoData,estoqueQtd:v.estoqueQtd||0,_chave:v._chave};
   });
 }
 // Reconstrói as opções a partir de variações salvas (ao editar um produto)
@@ -3883,7 +4025,7 @@ function reconstruirOpcoesDeVariacoes(variacoes){
   variacoes.forEach(function(v){
     var chave=[v.cor,v.tamanho,v.modelo].filter(function(x){return x;}).join(' / ');
     var alvo=_prodVariacoesGrade.find(function(g){return g._chave===chave;});
-    if(alvo){alvo.estoqueQtd=v.estoqueQtd||0;alvo.varejo=v.varejo;alvo.atacado=v.atacado;}
+    if(alvo){alvo.estoqueQtd=v.estoqueQtd||0;alvo.varejo=v.varejo;alvo.atacado=v.atacado;alvo.custo=v.custo!=null?v.custo:null;alvo.custoData=v.custoData;}
   });
   renderOpcoesProduto();renderGradeVariacoes();
 }
@@ -3948,7 +4090,7 @@ async function saveProd(){
     var prodAntigo=prods.find(function(x){return x.id===editId;});
     if(prodAntigo&&prodAntigo.variacoes){
       variacoes.forEach(function(v){
-        var antiga=prodAntigo.variacoes.find(function(va){return va.cor===v.cor&&va.tamanho===v.tamanho&&va.modelo===v.modelo;});
+        var antiga=acharVariacao(prodAntigo,v.cor,v.tamanho,v.modelo);
         if(antiga&&antiga.id)v.id=antiga.id;// preserva o ID da variação para não perder vínculo com movimentações de estoque
       });
     }
@@ -4041,14 +4183,14 @@ function _pickXbzHTML(i,c){
     '<br><select aria-label="Cor" onchange="ge(\'px'+i+'\').innerHTML=_pickXbzHTML('+i+',+this.value)" style="width:auto;max-width:100%;padding:3px 6px;font-size:12px;margin-top:3px">'+p.cores.map(function(k,j){return'<option value="'+j+'"'+(j===c?' selected':'')+'>'+escHtml(k.nome)+'</option>';}).join('')+'</select>',
     v.preco>0?fmt(_precoXbz(v.preco)):'Consulte','insertFromXbz('+i+','+c+',this)');
 }
-function _pickInserir(nome,unit,preco,cat,custo,btn){
+function _pickInserir(nome,unit,preco,cat,custo,btn,qtd){
   if(_pickDestino==='orcamento'){
     // a linha vazia que já vem no formulário não fica sobrando
     Array.from(document.querySelectorAll('#items-body tr:not(.cat-separator)')).forEach(function(tr){if(!tr.querySelector('[data-f="desc"]').value.trim()&&!(parseFloat(tr.querySelector('[data-f="price"]').value)>0))tr.remove();});
-    addItem(nome,1,unit||'un',preco,0,'',cat||'',custo||0);
+    addItem(nome,qtd||1,unit||'un',preco,0,'',cat||'',custo||0);
   }else{
     Array.from(document.querySelectorAll('#vr-itens-body tr')).forEach(function(tr){if(!tr.querySelector('[data-f="desc"]').value.trim()&&!(parseFloat(tr.querySelector('[data-f="price"]').value)>0))tr.remove();});
-    addVendaRapidaItem(nome,1,preco,custo);
+    addVendaRapidaItem(nome,qtd||1,preco,custo);
   }
   if(btn){btn.textContent='✓';setTimeout(function(){btn.textContent='＋';},1200);}// continua aberto para adicionar vários
 }
@@ -4068,7 +4210,14 @@ function abrirEscolherVariacao(produto,destino){
   ge('escolher-var-destino').value=destino;
   ge('escolher-var-nome-produto').textContent='Produto: '+produto.nome;
   var tipo=destino==='orcamento'?(val('tipo-preco')||'varejo'):'varejo';
-  var lista=ge('escolher-var-lista');
+  var lista=ge('escolher-var-lista'),grade=temGrade(produto);
+  ge('escolher-var-add').style.display=grade?'':'none';
+  if(grade){
+    ge('escolher-var-nome-produto').innerHTML='<strong style="color:#F0F0F5">'+escHtml(produto.nome)+'</strong><br>Digite quantas peças de cada tamanho. Cada tamanho vira uma linha, com o preço e o custo dele.';
+    lista.innerHTML=gradeHTML(produto,{soExistentes:true,dica:function(v){return'tem '+(parseFloat(v.estoqueQtd)||0);},baixo:function(v){return!(v.estoqueQtd>0);}});
+    ge('modal-escolher-variacao').className='modal-overlay open';
+    return;
+  }
   lista.innerHTML=produto.variacoes.map(function(v){
     var preco=getPrecoEfetivoVariacao(produto,v,tipo);
     var estoqueTxt=v.estoqueQtd!=null?v.estoqueQtd+' '+produto.unit+' em estoque':'';
@@ -4081,6 +4230,18 @@ function abrirEscolherVariacao(produto,destino){
   ge('modal-escolher-variacao').className='modal-overlay open';
 }
 function closeEscolherVariacaoModal(){ge('modal-escolher-variacao').className='modal-overlay';}
+function confirmarGradeVenda(){
+  var produto=getProdutos().find(function(p){return p.id===val('escolher-var-prod-id');}),destino=val('escolher-var-destino');
+  if(!produto)return;
+  var tipo=destino==='orcamento'?(val('tipo-preco')||'varejo'):'varejo',itens=lerGrade(ge('escolher-var-lista'));
+  if(!itens.length){var i=ge('escolher-var-lista').querySelector('input');if(i)i.focus();return;}
+  _pickDestino=destino;
+  itens.forEach(function(it){
+    var v=getVariacaoPorId(produto,it.variacaoId);
+    _pickInserir(produto.nome+' — '+formatarVariacao(v),produto.unit,getPrecoEfetivoVariacao(produto,v,tipo),produto.cat,custoVariacao(produto,v),null,it.qty);
+  });
+  closeEscolherVariacaoModal();
+}
 function confirmarEscolhaVariacao(variacaoId){
   var prodId=val('escolher-var-prod-id'),destino=val('escolher-var-destino');
   var produto=getProdutos().find(function(p){return p.id===prodId;});
@@ -4092,9 +4253,9 @@ function confirmarEscolhaVariacao(variacaoId){
   if(destino==='orcamento'){
     var tipo=val('tipo-preco')||'varejo';
     var preco=getPrecoEfetivoVariacao(produto,variacao,tipo);
-    addItem(nomeCompleto,1,produto.unit,preco,0,'',produto.cat||'',produto.custo||0);
+    addItem(nomeCompleto,1,produto.unit,preco,0,'',produto.cat||'',custoVariacao(produto,variacao));
   }else{
-    addVendaRapidaItem(nomeCompleto,1,getPrecoEfetivoVariacao(produto,variacao,'varejo'),produto.custo);
+    addVendaRapidaItem(nomeCompleto,1,getPrecoEfetivoVariacao(produto,variacao,'varejo'),custoVariacao(produto,variacao));
   }
   closeEscolherVariacaoModal();
 }
@@ -5207,7 +5368,7 @@ function duplicarOrcamento(id){
   var h=getHist().find(function(x){return x.id===id;});if(!h)return;
   var novo=JSON.parse(JSON.stringify(h));novo.id='orc_'+Date.now();novo.num=nextNum();novo.data=hoje();novo.status='Aguardando aprovação';novo.savedAt=new Date().toLocaleString('pt-BR');
   // a cópia é um orçamento novo: ainda não baixou estoque nem gerou contas
-  ['_estoqueBaixado','_contasGeradas','_contaDispensada','_renumeradoDe','atualizadoEm','tipoRegistro','canalVenda','pedidoRef'].forEach(function(k){delete novo[k];});
+  ['_estoqueBaixado','_tamanhosPendentes','_tamanhosInformados','_contasGeradas','_contaDispensada','_renumeradoDe','atualizadoEm','tipoRegistro','canalVenda','pedidoRef'].forEach(function(k){delete novo[k];});
   var hist=getHist();hist.unshift(novo);saveHist(hist);editarOrcamento(novo.id);
 }
 async function exportarHistXls(){
@@ -5682,7 +5843,8 @@ function ajustarEstoque(produtoId,delta,motivo,refId,variacaoId){
     return true;
   }
 
-  if(!prod.controlaEstoque)return false;
+  // com variações, o estoque é o de cada cor e tamanho: não mexe num número geral que ninguém vê
+  if(!prod.controlaEstoque||(prod.variacoes&&prod.variacoes.length))return false;
   var atual=parseFloat(prod.estoqueQtd)||0;
   var novo=Math.max(0,atual+delta);
   prod.estoqueQtd=novo;
@@ -5693,22 +5855,35 @@ function ajustarEstoque(produtoId,delta,motivo,refId,variacaoId){
 
 // Encontra o produto e, se aplicável, a variação específica a partir do texto do item (que pode ser
 // "Nome do Produto" simples, ou "Nome do Produto — Cor · Tamanho · Modelo" quando veio de uma variação.
-function resolverProdutoEVariacaoPorDescricao(desc){
-  var prods=getProdutos();
-  // Tenta primeiro o match exato (produto sem variação)
-  var direto=prods.find(function(p){return p.nome===desc;});
-  if(direto)return{produto:direto,variacao:null};
-  // Tenta separar "Nome — Variação"
-  var partes=desc.split(' — ');
-  if(partes.length===2){
-    // pode haver mais de um cadastro com o mesmo nome (ex.: um por cor): procura a variação em todos
-    var iguais=prods.filter(function(p){return p.nome===partes[0]&&p.variacoes;});
-    for(var i=0;i<iguais.length;i++){
-      var variacao=iguais[i].variacoes.find(function(v){return formatarVariacao(v)===partes[1];});
-      if(variacao)return{produto:iguais[i],variacao:variacao};
-    }
-  }
-  return{produto:null,variacao:null};
+// 'falta' = achou o produto, mas a linha não diz qual cor ou tamanho saiu.
+// p.nomesAntigos ([{nome,cor}]) mantém ligadas ao cadastro único as vendas feitas quando havia um cadastro por cor.
+function _nomesDoProduto(p){return[{nome:p.nome,cor:''}].concat(p.nomesAntigos||[]);}
+function resolverProdutoEVariacaoPorDescricao(desc,prods){
+  prods=prods||getProdutos();
+  var d=_normNome(desc),melhor=null,nada={produto:null,variacao:null};
+  if(!d)return nada;
+  var simples=prods.find(function(p){return p.nome===desc&&!(p.variacoes&&p.variacoes.length);});
+  if(simples)return{produto:simples,variacao:null};
+  prods.forEach(function(p){
+    if(!p.variacoes||!p.variacoes.length)return;
+    _nomesDoProduto(p).forEach(function(n){
+      var nome=_normNome(n.nome);
+      if(!nome||d.indexOf(nome)!==0)return;
+      var resto=d.slice(nome.length);
+      if(resto&&!/^\s*[—–·-]\s/.test(resto))return;
+      var partes=resto.split(/\s[—–·-]\s|^\s*[—–·-]\s/).map(function(x){return x.trim();}).filter(Boolean);
+      var v=p.variacoes.length===1&&!partes.length?p.variacoes[0]:p.variacoes.find(function(v){
+        var sobra=partes.slice(),cor=_normNome(v.cor),tam=_normTam(v.tamanho);
+        function tira(teste){var i=sobra.findIndex(teste);if(i<0)return false;sobra.splice(i,1);return true;}
+        if(cor&&!tira(function(x){return x===cor;})&&_normNome(n.cor)!==cor)return false;
+        if(tam&&!tira(function(x){return _normTam(x)===tam;}))return false;
+        return!sobra.length||(sobra.length===1&&_modeloCombina(v.modelo,sobra[0]));
+      });
+      // nome mais comprido ganha; entre cadastros de mesmo nome, o que tem a variação
+      if(!melhor||(v&&!melhor.variacao)||(!!v===!!melhor.variacao&&nome.length>melhor._n))melhor={produto:p,variacao:v||null,falta:!v,cor:n.cor||(p.variacoes.find(function(x){return x.cor&&partes.indexOf(_normNome(x.cor))>=0;})||{}).cor||'',_n:nome.length};
+    });
+  });
+  return melhor||nada;
 }
 
 // Critério único do aviso de estoque: abaixo do mínimo. Mínimo 0 = produto sem aviso.
@@ -6909,17 +7084,64 @@ function compartilharTecidosWpp(){
 
 function baixarEstoquePorAprovacao(h){
   // Quando um orçamento é aprovado, desconta do estoque os produtos (e variações) que controlam estoque
+  delete h._tamanhosInformados;delete h._tamanhosPendentes;
   if(!h.items)return;
   h.items.forEach(function(it){
-    var resolvido=resolverProdutoEVariacaoPorDescricao(it.desc||'');
-    if(!resolvido.produto)return;
-    if(resolvido.variacao){
-      ajustarEstoque(resolvido.produto.id,-Math.abs(parseFloat(it.qty)||0),'Venda — Orçamento #'+(h.num||''),h.id,resolvido.variacao.id);
-    }else if(resolvido.produto.controlaEstoque){
-      ajustarEstoque(resolvido.produto.id,-Math.abs(parseFloat(it.qty)||0),'Venda — Orçamento #'+(h.num||''),h.id);
-    }
+    var r=resolverProdutoEVariacaoPorDescricao(it.desc||'');
+    if(!r.produto)return;
+    if(r.falta){if(temGrade(r.produto))h._tamanhosPendentes=true;return;}
+    ajustarEstoque(r.produto.id,-Math.abs(parseFloat(it.qty)||0),'Venda — Orçamento #'+(h.num||''),h.id,r.variacao?r.variacao.id:undefined);
   });
+  // venda sem o tamanho: pergunta na hora; se deixar para depois, fica o aviso em Produtos
+  if(h._tamanhosPendentes)setTimeout(function(){abrirTamanhosVenda(h.id);},400);
 }
+function vendasSemTamanho(){return getHist().filter(function(h){return h._tamanhosPendentes&&h.status==='Aprovado';});}
+function _itensSemTamanho(h){
+  return(h.items||[]).map(function(it){var r=resolverProdutoEVariacaoPorDescricao(it.desc||'');return{desc:it.desc,qty:Math.abs(parseFloat(it.qty)||0),cor:r.cor,produto:r.falta&&temGrade(r.produto)?r.produto:null};}).filter(function(x){return x.produto&&x.qty>0;});
+}
+function abrirTamanhosVenda(id){
+  var h=getHist().find(function(x){return x.id===id;});if(!h)return;
+  var itens=_itensSemTamanho(h);
+  if(!itens.length)return;
+  ge('tam-venda-id').value=id;ge('tam-venda-alertas').innerHTML='';
+  ge('tam-venda-info').textContent='Venda #'+(h.num||'')+(h.cliente&&h.cliente.nome?' · '+h.cliente.nome:'')+'. O tamanho não estava escrito no item, então o estoque ainda não baixou.';
+  var aviso=ge('_toast-global');if(aviso)aviso.innerHTML='';// não cobre o título
+  ge('tam-venda-lista').innerHTML=itens.map(function(x,i){
+    // a cor já escrita no item: mostra só ela
+    var p=x.cor?Object.assign({},x.produto,{variacoes:x.produto.variacoes.filter(function(v){return v.cor===x.cor;})}):x.produto;
+    return'<div data-item="'+i+'" data-qtd="'+x.qty+'" data-prod="'+x.produto.id+'"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;margin:6px 0 8px"><strong style="color:#F0F0F5">'+escHtml(x.desc)+'</strong><span data-conta style="color:var(--yellow);white-space:nowrap">0 de '+x.qty+'</span></div>'+
+      gradeHTML(p,{soExistentes:true,dica:function(v){return'tem '+(parseFloat(v.estoqueQtd)||0);},baixo:function(v){return!(v.estoqueQtd>0);},oninput:'contarTamanhosVenda()'})+'</div>';
+  }).join('');
+  ge('modal-tamanhos-venda').className='modal-overlay open';
+}
+function closeTamanhosVendaModal(){ge('modal-tamanhos-venda').className='modal-overlay';}
+function contarTamanhosVenda(){
+  var ok=true;
+  ge('tam-venda-lista').querySelectorAll('[data-item]').forEach(function(el){
+    var q=+el.getAttribute('data-qtd'),s=lerGrade(el).reduce(function(a,x){return a+x.qty;},0),c=el.querySelector('[data-conta]');
+    c.textContent=s+' de '+q;c.style.color=s===q?'var(--green)':s>q?'var(--red)':'var(--yellow)';
+    if(s!==q)ok=false;
+  });
+  return ok;
+}
+function _fecharPendenciaTamanhos(id,informados){
+  var hist=getHist(),h=hist.find(function(x){return x.id===id;});if(!h)return;
+  delete h._tamanhosPendentes;
+  if(informados.length)h._tamanhosInformados=informados;
+  saveHist(hist);
+  closeTamanhosVendaModal();renderCat();
+}
+function salvarTamanhosVenda(){
+  var id=val('tam-venda-id'),h=getHist().find(function(x){return x.id===id;}),inf=[];
+  if(!h||!h._tamanhosPendentes)return closeTamanhosVendaModal();
+  if(!contarTamanhosVenda()){ge('tam-venda-alertas').innerHTML='<div class="warn-box" style="margin-top:8px">A soma dos tamanhos precisa dar a quantidade vendida.</div>';return;}
+  ge('tam-venda-lista').querySelectorAll('[data-item]').forEach(function(el){
+    lerGrade(el).forEach(function(x){inf.push({produtoId:el.getAttribute('data-prod'),variacaoId:x.variacaoId,qty:x.qty});});
+  });
+  inf.forEach(function(x){ajustarEstoque(x.produtoId,-x.qty,'Venda — Orçamento #'+(h.num||''),id,x.variacaoId);});
+  _fecharPendenciaTamanhos(id,inf);
+}
+function dispensarTamanhosVenda(){_fecharPendenciaTamanhos(val('tam-venda-id'),[]);}
 
 // ═══════════════════════════════════════════════════
 // FORNECEDORES
@@ -7140,6 +7362,56 @@ function recalcNota(){
   ge('nota-total').textContent=fmt(total);
 }
 
+// ── Nota: lançar uma compra inteira por cor e tamanho ──
+var _notaGradeCores=[];
+function abrirNotaGrade(){
+  var l=getProdutos().filter(temGrade).sort(function(a,b){return a.nome.localeCompare(b.nome,'pt-BR');});
+  ge('nota-grade-prod').innerHTML=l.map(function(p){return'<option value="'+p.id+'">'+escHtml(p.nome)+'</option>';}).join('');
+  setVal('nota-grade-cor','');renderNotaGrade();
+  ge('modal-nota-grade').className='modal-overlay open';
+}
+function closeNotaGradeModal(){ge('modal-nota-grade').className='modal-overlay';}
+function renderNotaGrade(manterCores){
+  var p=getProdutos().find(function(x){return x.id===val('nota-grade-prod');});
+  if(!manterCores)_notaGradeCores=[];
+  ge('nota-grade-alertas').innerHTML='';
+  if(!p){ge('nota-grade-lista').innerHTML='<div class="info-box">Nenhum produto com cor e tamanho cadastrado.</div>';return;}
+  var tams=ordenarTamanhos(_unicos(p.variacoes.map(function(v){return v.tamanho;})));
+  ge('nota-grade-lista').innerHTML='<div class="grade-cor"><div class="grade-cor-nome">Valor pago por peça<span>vem do último custo; mude se o preço mudou</span></div><div class="grade-tams">'+tams.map(function(t){
+      var cs=p.variacoes.filter(function(v){return v.tamanho===t;}).sort(function(a,b){return(b.custoData||'')<(a.custoData||'')?-1:1;}),c=cs.length?custoVariacao(p,cs[0]):0;
+      return'<label class="grade-cel"><b>'+escHtml(t)+'</b><input type="number" min="0" step="0.01" data-valor-tam="'+escHtml(t)+'" value="'+(c>0?Number(c).toFixed(2):'')+'" autocomplete="off" data-protegido-autofill="1"></label>';
+    }).join('')+'</div></div>'+gradeHTML(p,{coresExtras:_notaGradeCores,dica:function(v){return'tem '+(parseFloat(v.estoqueQtd)||0);}});
+}
+function addCorNotaGrade(){
+  var cor=val('nota-grade-cor').trim(),p=getProdutos().find(function(x){return x.id===val('nota-grade-prod');});
+  if(!cor||!p)return;
+  if(_notaGradeCores.concat(p.variacoes.map(function(v){return v.cor;})).some(function(c){return _normNome(c)===_normNome(cor);})){setVal('nota-grade-cor','');return;}
+  // redesenha sem perder o que já foi digitado
+  var antes=Array.from(ge('nota-grade-lista').querySelectorAll('input')).map(function(i){return i.value;});
+  _notaGradeCores.push(cor);renderNotaGrade(true);
+  ge('nota-grade-lista').querySelectorAll('input').forEach(function(i,k){if(k<antes.length)i.value=antes[k];});
+  setVal('nota-grade-cor','');
+}
+function confirmarNotaGrade(){
+  var p=getProdutos().find(function(x){return x.id===val('nota-grade-prod');}),itens=p?lerGrade(ge('nota-grade-lista')):[],valores={};
+  ge('nota-grade-lista').querySelectorAll('[data-valor-tam]').forEach(function(i){valores[i.getAttribute('data-valor-tam')]=parseFloat(i.value)||0;});
+  var erro=!itens.length?'Digite a quantidade comprada em pelo menos um tamanho.':itens.some(function(x){return!valores[x.tamanho];})?'Informe o valor pago nos tamanhos comprados.':'';
+  if(erro){ge('nota-grade-alertas').innerHTML='<div class="warn-box" style="margin-top:8px">'+erro+'</div>';return;}
+  // a linha vazia que já vem na nota não fica sobrando
+  document.querySelectorAll('#nota-itens-body tr').forEach(function(tr){if(!tr.querySelector('[data-f="nome"]').value.trim())tr.remove();});
+  itens.forEach(function(x){
+    var v=getVariacaoPorId(p,x.variacaoId);
+    addNotaItem(escHtml(p.nome),x.qty,valores[x.tamanho],escHtml(x.cor),escHtml(x.tamanho),v?escHtml(v.modelo||''):'');
+  });
+  closeNotaGradeModal();
+}
+// Cadastro a que o item da nota pertence; com nomes repetidos, o que já tem essa cor e tamanho
+function produtoDoItemNota(prods,it){
+  var n=_normNome(it.nome),iguais=[];
+  prods.forEach(function(p){_nomesDoProduto(p).forEach(function(x){if(_normNome(x.nome)===n)iguais.push({p:p,cor:it.cor||x.cor});});});
+  return iguais.find(function(x){return acharVariacao(x.p,x.cor,it.tamanho,it.modelo);})||iguais[0]||null;
+}
+
 function openNotaModal(id){
   ge('nota-edit-id').value=id||'';
   ge('modal-nota-title').textContent=id?'Editar Nota de Compra':'Nova Nota de Compra';
@@ -7170,6 +7442,9 @@ function saveNota(){
   if(!data){_notaErro('Informe a data da nota.','nota-data');return;}
   if(!fornecedorId){_notaErro('Selecione um fornecedor. Cadastre em "Fornecedores" se ainda não tiver.','nota-fornecedor');return;}
   if(!itens.length){_notaErro('Adicione ao menos um item com nome e quantidade.');return;}
+  // sem cor e tamanho a compra não entraria em lugar nenhum do estoque
+  var prodsNota=getProdutos(),semTam=itens.find(function(it){var a=produtoDoItemNota(prodsNota,it);return a&&temGrade(a.p)&&(!it.tamanho||(!a.cor&&a.p.variacoes.some(function(v){return v.cor;})));});
+  if(semTam){_notaErro('Falta a cor ou o tamanho de "'+escHtml(semTam.nome)+'". Preencha na linha ou use "Lançar por cor e tamanho".');return;}
 
   var fornecedor=getFornecedores().find(function(f){return f.id===fornecedorId;});
   var total=itens.reduce(function(a,it){return a+it.sub;},0);
@@ -7207,11 +7482,10 @@ function saveNota(){
   var produtosNovos=[];
   var variacoesNovas=[];// "Produto (Cor · Tam · Modelo)"
   var produtosParaAjustar=[];// {id, qty, variacaoId}
+  var custosMudaram=[],mudouCusto=false;
   itens.forEach(function(it){
     var temVariacaoInformada=it.cor||it.tamanho||it.modelo;
-    var iguais=prods.filter(function(p){return p.nome.toLowerCase()===it.nome.toLowerCase();});
-    // com nomes repetidos, a entrada vai para o cadastro que já tem essa cor e tamanho
-    var prod=iguais.find(function(p){return temVariacaoInformada&&(p.variacoes||[]).some(function(v){return(v.cor||'')===(it.cor||'')&&(v.tamanho||'')===(it.tamanho||'')&&(v.modelo||'')===(it.modelo||'');});})||iguais[0];
+    var achado=produtoDoItemNota(prods,it),prod=achado&&achado.p,cor=achado?achado.cor:it.cor;
     var custoUnitario=it.qty>0?(it.sub/it.qty):0;
 
     if(!prod){
@@ -7229,20 +7503,21 @@ function saveNota(){
     }
 
     if(temVariacaoInformada){
-      if(!prod.variacoes)prod.variacoes=[];
-      var variacao=prod.variacoes.find(function(v){return(v.cor||'')===(it.cor||'')&&(v.tamanho||'')===(it.tamanho||'')&&(v.modelo||'')===(it.modelo||'');});
-      if(!variacao){
-        // Variação nova dentro de um produto (novo ou já existente): cadastra com estoque zerado, entrada vem a seguir
-        variacao={id:'var'+Date.now()+Math.random().toString(36).substr(2,5),cor:it.cor||'',tamanho:it.tamanho||'',modelo:it.modelo||'',varejo:null,atacado:null,estoqueQtd:0};
-        prod.variacoes.push(variacao);
-        variacoesNovas.push(prod.nome+' ('+formatarVariacao(variacao)+')');
+      var nVar=(prod.variacoes||[]).length;
+      var variacao=obterVariacao(prod,cor,it.tamanho,it.modelo);
+      if(prod.variacoes.length>nVar)variacoesNovas.push(prod.nome+' ('+formatarVariacao(variacao)+')');
+      // o custo do tamanho passa a ser o da compra mais recente; as vendas já feitas guardam o custo delas
+      if(custoUnitario>0&&(variacao.custoData||'')<=data){
+        var antes=custoVariacao(prod,variacao),novo=Number(custoUnitario.toFixed(2));
+        if(antes>0&&Math.abs(antes-novo)>=.01)custosMudaram.push(prod.nome+' ('+formatarVariacao(variacao)+'): de '+fmt(antes)+' para '+fmt(novo));
+        variacao.custo=novo;variacao.custoData=data;mudouCusto=true;
       }
       produtosParaAjustar.push({id:prod.id,qty:it.qty,variacaoId:variacao.id});
     }else if(prod.controlaEstoque){
       produtosParaAjustar.push({id:prod.id,qty:it.qty,variacaoId:null});
     }
   });
-  if(produtosNovos.length||variacoesNovas.length)saveProdutos(prods);// persiste produtos/variações novos ANTES do ajuste de estoque, que lê do localStorage
+  if(produtosNovos.length||variacoesNovas.length||mudouCusto)saveProdutos(prods);// persiste produtos/variações novos ANTES do ajuste de estoque, que lê do localStorage
   produtosParaAjustar.forEach(function(pa){
     ajustarEstoque(pa.id,Math.abs(pa.qty),'Compra — Nota'+(nota.numero?' #'+nota.numero:'')+' ('+nota.fornecedorNome+')',nota.id,pa.variacaoId);
   });
@@ -7259,6 +7534,7 @@ function saveNota(){
   if(variacoesNovas.length){
     linhas.push('🎨 '+variacoesNovas.length+' variação(ões) nova(s) cadastrada(s): <strong>'+variacoesNovas.map(escHtml).join(', ')+'</strong>.');
   }
+  if(custosMudaram.length)linhas.push('💲 Custo atualizado: '+custosMudaram.map(escHtml).join('; ')+'. Confira se o preço de venda continua bom.');
   var alertasDiv=ge('notas-alertas');
   if(alertasDiv){
     var cls=linhas.length>1?'warn-box':'success-box';
@@ -7275,11 +7551,11 @@ function reverterEfeitosNota(nota){
   // Reverte a entrada de estoque (na variação certa, se o item tinha cor/tamanho/modelo informado)
   var prods=getProdutos();
   (nota.itens||[]).forEach(function(it){
-    var prod=prods.find(function(p){return p.nome.toLowerCase()===it.nome.toLowerCase();});
+    var achado=produtoDoItemNota(prods,it),prod=achado&&achado.p;
     if(!prod)return;
     var temVariacaoInformada=it.cor||it.tamanho||it.modelo;
     if(temVariacaoInformada&&prod.variacoes){
-      var variacao=prod.variacoes.find(function(v){return(v.cor||'')===(it.cor||'')&&(v.tamanho||'')===(it.tamanho||'')&&(v.modelo||'')===(it.modelo||'');});
+      var variacao=acharVariacao(prod,achado.cor,it.tamanho,it.modelo);
       if(variacao)ajustarEstoque(prod.id,-Math.abs(it.qty),'Reversão — edição/exclusão de nota',nota.id,variacao.id);
     }else if(prod.controlaEstoque){
       ajustarEstoque(prod.id,-Math.abs(it.qty),'Reversão — edição/exclusão de nota',nota.id);
@@ -7427,7 +7703,7 @@ function getVendaRapidaItens(){
   return Array.from(document.querySelectorAll('#vr-itens-body tr')).map(function(tr){
     function g(f){var e=tr.querySelector('[data-f="'+f+'"]');return e?e.value:'';}
     var qty=parseFloat(g('qty'))||0,price=parseFloat(g('price'))||0;
-    var prod=getProdutos().find(function(p){return p.nome===g('desc');});
+    var prod=produtoDaLinha(getProdutos(),g('desc'));
     return{desc:g('desc'),qty:qty,unit:prod?prod.unit:'un',price:price,di:0,sub:qty*price,custo:custoUnitVenda(prod,g('desc'),tr)*qty};
   });
 }
@@ -7773,6 +8049,7 @@ function reverterEstoqueVenda(venda,motivo){
     var a=resolverProdutoEVariacaoPorDescricao(it.desc||''),q=Math.abs(parseFloat(it.qty)||0);
     if(a.produto)ajustarEstoque(a.produto.id,q,motivo,venda.id,a.variacao?a.variacao.id:undefined);
   });
+  (venda._tamanhosInformados||[]).forEach(function(x){ajustarEstoque(x.produtoId,x.qty,motivo,venda.id,x.variacaoId);});
 }
 function deletarVendaRapida(id,silencioso){
   if(!silencioso){abrirDelFin('venda-rapida:'+id,'Excluir esta venda? Isso reverte a entrada no estoque e remove contas a receber associadas.','⚠️ Excluir venda','btn btn-danger');return;}
