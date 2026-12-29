@@ -11040,7 +11040,8 @@ function pvNovaFaixa(id,i){var v=pvLer(id),l=v.linhas[i];l.faixas=(l.faixas||[])
 function pvTirarFaixa(id,i,j){var v=pvLer(id);v.linhas[i].faixas.splice(j,1);pvGravar(id,v,true);}
 function pvNovaLinha(id){
   var v=pvLer(id);v.linhas.push(pvDef(id).tipo==='area'?{id:'l'+Date.now(),nome:'',por:'metro',inteiro:true,faixas:[]}:{id:'l'+Date.now(),nome:'',precos:{}});
-  pvGravar(id,v,true);var n=ge('pv-'+id+'-n'+(v.linhas.length-1));if(n)n.focus();
+  pvGravar(id,v,true);aplicarProtecaoAutofill();// antes do foco, senão a proteção trava o campo já focado
+  var n=ge('pv-'+id+'-n'+(v.linhas.length-1));if(n)n.focus();
 }
 function pvTirarLinha(id,i,btn){
   var v=pvLer(id),l=v.linhas[i];
