@@ -663,7 +663,8 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
       <div style="font-size:12px;color:rgba(255,255,255,.35);margin-bottom:10px;display:flex;align-items:center;gap:6px">⚡ Vendas de marketplace ou balcão — entram direto na Receita, Estoque e MEI. <span style="cursor:pointer;text-decoration:underline;color:rgba(255,255,255,.45)" title="Use esta tela para registrar vendas rápidas (Shopee, Mercado Livre, Balcão, Instagram) sem precisar montar um orçamento completo.">Saiba mais</span></div>
 
       <div class="card">
-        <div class="card-title">Nova Venda Rápida</div>
+        <div class="card-title" id="vr-form-titulo">Nova Venda Rápida</div>
+        <div id="vr-editando" class="info-box" style="display:none;margin-bottom:10px"></div>
         <div class="g3">
           <div><label class="lbl">Data da venda *</label><input type="date" id="vr-data" onchange="sincronizarVencimentoEntradaVR()"></div>
           <div><label class="lbl">Canal de venda</label><select id="vr-canal"></select></div>
@@ -763,7 +764,7 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
 
         <div class="mt" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <button class="btn btn-out" onclick="limparVendaRapida()" style="font-size:12px;padding:6px 12px;opacity:.6">↺ Limpar</button>
-          <button class="btn btn-brand" onclick="salvarVendaRapida()">💾 Registrar Venda</button>
+          <button class="btn btn-brand" id="vr-btn-salvar" onclick="salvarVendaRapida()">💾 Registrar Venda</button>
         </div>
       </div>
 
@@ -2580,6 +2581,12 @@ function addDays(iso,dias){if(!iso)return'—';var d=new Date(iso+'T12:00');d.se
 function val(id){var e=document.getElementById(id);return e?e.value.trim():'';}
 function setVal(id,v){var e=document.getElementById(id);if(e)e.value=v==null?'':v;}
 function ge(id){return document.getElementById(id);}
+// Link do WhatsApp: o número precisa do código do país (55), que os campos do app não guardam
+function linkWpp(numero,texto){
+  var n=String(numero||'').replace(/\D/g,'').replace(/^0+/,'');
+  if(n.length===10||n.length===11)n='55'+n;
+  return'https://wa.me/'+n+(texto?'?text='+encodeURIComponent(texto):'');
+}
 function calcTotaisFull(){
   var items=getItems();
   var sub=items.reduce(function(a,x){return a+x.sub;},0);
@@ -2963,6 +2970,10 @@ function receberDoGerador(d){
   // cliente já cadastrado: completa os contatos que estão em branco
   var cad=d.cliente&&_normNome(val('cli-nome'))===_normNome(d.cliente)&&getClientes().find(function(c){return _normNome(c.nome)===_normNome(d.cliente);});
   if(cad)['doc','wpp','email','cep','end'].forEach(function(k){if(cad[k]&&!val('cli-'+k))setVal('cli-'+k,cad[k]);});
+  if(cad&&cad.tipoPessoa&&!val('cli-ie')){
+    setVal('cli-tipo-pessoa',cad.tipoPessoa);setVal('cli-ie',cad.ie||'');
+    ge('cli-exige-nf').checked=!!cad.exigeNF;ge('cli-exige-nf')._tocado=true;onTipoPessoaChange();
+  }else if(val('cli-doc').replace(/\D/g,'').length===14&&val('cli-tipo-pessoa')==='PF'){setVal('cli-tipo-pessoa','PJ');onTipoPessoaChange();}
   var linhas=Array.from(document.querySelectorAll('#items-body tr:not(.cat-separator)')),cats=getCategorias();
   linhas.forEach(function(tr){
     function v(f){return tr.querySelector('[data-f="'+f+'"]').value;}
@@ -4272,7 +4283,7 @@ function renderClientes(){
     var fu=c.followup?fmtDt(c.followup):'—',fuS=fuVenc?'color:var(--red);font-weight:700':'';
     return'<tr>'+
       '<td><strong>'+escHtml(c.nome)+'</strong>'+(c.doc?'<br><span style="font-size:10px;color:rgba(255,255,255,.5)">'+escHtml(c.doc)+'</span>':'')+'</td>'+
-      '<td style="font-size:12px">'+(c.wpp?'<a href="https://wa.me/'+c.wpp.replace(/\D/g,'')+'" target="_blank" style="color:var(--brand)">'+c.wpp+'</a>':'—')+'</td>'+
+      '<td style="font-size:12px">'+(c.wpp?'<a href="'+linkWpp(c.wpp)+'" target="_blank" style="color:var(--brand)">'+c.wpp+'</a>':'—')+'</td>'+
       '<td style="font-size:12px">'+(c.email?escHtml(c.email):'—')+'</td>'+
       '<td><span class="badge" style="'+(sc[c.status]||'')+'">'+escHtml(c.status)+'</span></td>'+
       '<td style="font-size:12px;'+fuS+'">'+fu+(fuVenc?' ⚠️':'')+'</td>'+
@@ -4334,7 +4345,7 @@ function deleteCliente(id){
   ge('modal-del-fin-btn').textContent='🗑 Excluir cliente';
   ge('modal-del-fin').className='modal-overlay open';
 }
-function wppCliente(id){var c=getClientes().find(function(x){return x.id===id;});if(!c||!c.wpp)return;window.open('https://wa.me/'+c.wpp.replace(/\D/g,''),'_blank');}
+function wppCliente(id){var c=getClientes().find(function(x){return x.id===id;});if(!c||!c.wpp)return;window.open(linkWpp(c.wpp),'_blank');}
 function saveCliente(){
   var nome=val('mc-nome');if(!nome){var inp=ge('mc-nome');if(inp){inp.focus();inp.style.borderColor='var(--red)';setTimeout(function(){inp.style.borderColor='';},3000);}var d=ge('cli-modal-alertas');if(d){d.innerHTML='<div class="warn-box" style="margin-top:8px">Informe o nome do cliente.</div>';setTimeout(function(){if(d)d.innerHTML='';},4000);}return;}
   var clientes=getClientes(),editId=val('cli-edit-id');
@@ -4495,6 +4506,8 @@ function salvarOrcamento(){
     }
     window._confirmarSobrescrever=false;
     estado.id=hist[idx].id||estado.id;
+    // Mantém o que o formulário não mostra (estoque baixado, contas geradas, canal da venda)
+    estado=Object.assign({},hist[idx],estado);
     hist[idx]=estado;
   }else{
     hist.unshift(estado);
@@ -4933,13 +4946,14 @@ function updateHistStatus(id,status){
     var statusAnterior=hist[idx].status;
     hist[idx].status=status;
     // Baixa de estoque só ocorre na transição PARA "Aprovado" (evita baixar de novo se já estava aprovado)
+    // Orçamentos editados em versões antigas perderam as marcas: confere também as movimentações e as contas já existentes
     if(status==='Aprovado'&&statusAnterior!=='Aprovado'&&!hist[idx]._estoqueBaixado){
-      baixarEstoquePorAprovacao(hist[idx]);
+      if(!getMovEstoque().some(function(m){return m.refId===id&&m.tipo==='saida';}))baixarEstoquePorAprovacao(hist[idx]);
       hist[idx]._estoqueBaixado=true;
     }
     // Gerar Contas a Receber automaticamente ao aprovar
     if(status==='Aprovado'&&statusAnterior!=='Aprovado'&&!hist[idx]._contasGeradas){
-      gerarContasReceber(hist[idx]);
+      if(!getContasReceber().some(function(c){return c.orcId===id;}))gerarContasReceber(hist[idx]);
       hist[idx]._contasGeradas=true;
     }
     saveHist(hist);
@@ -4976,7 +4990,8 @@ function editarOrcamento(id){
   toggleModoOpcoes();ge('items-body').innerHTML='';iid=0;
   (h.items||[]).forEach(function(it){
     var tr=addItem(it.desc,it.qty,it.unit,it.price,it.di,it.prazoItem,it.cat,it.custo/Math.max(it.qty,1));
-    if(it.ref){tr._ref=it.ref;tr.querySelector('[data-f="price"]').setAttribute('data-price-auto','0');}
+    if(it.ref)tr._ref=it.ref;
+    if(it.ref||it.price>0)tr.querySelector('[data-f="price"]').setAttribute('data-price-auto','0');// mudar a quantidade não troca o preço já combinado
   });
   if(h.parcelas){localStorage.setItem('orcpro_parcelas_tmp',JSON.stringify(h.parcelas));setVal('num-parcelas',h.parcelas.n);calcParcelas();}
   else{localStorage.removeItem('orcpro_parcelas_tmp');ge('parcelas-preview').style.display='none';}
@@ -4991,6 +5006,8 @@ function deletarOrcamento(id){
 function duplicarOrcamento(id){
   var h=getHist().find(function(x){return x.id===id;});if(!h)return;
   var novo=JSON.parse(JSON.stringify(h));novo.id='orc_'+Date.now();novo.num=nextNum();novo.data=hoje();novo.status='Aguardando aprovação';novo.savedAt=new Date().toLocaleString('pt-BR');
+  // a cópia é um orçamento novo: ainda não baixou estoque nem gerou contas
+  ['_estoqueBaixado','_contasGeradas','_contaDispensada','_renumeradoDe','atualizadoEm','tipoRegistro','canalVenda','pedidoRef'].forEach(function(k){delete novo[k];});
   var hist=getHist();hist.unshift(novo);saveHist(hist);editarOrcamento(novo.id);
 }
 async function exportarHistXls(){
@@ -5217,9 +5234,8 @@ function verOS(id){
 }
 function enviarSatisfacao(id){
   var o=getOS().find(function(x){return x.id===id;});if(!o||!o.cliente.wpp){_osOpErro('Cliente sem WhatsApp cadastrado.');return;}
-  var num=o.cliente.wpp.replace(/\D/g,'');
-  var msg=encodeURIComponent('Olá, '+( o.cliente.nome||'')+'! 😊\n\nSeu pedido foi concluído. Ficou satisfeito com nosso atendimento e produto?\n\nAvalie de 1 a 5:\n⭐ 1 - Péssimo\n⭐⭐ 2 - Ruim\n⭐⭐⭐ 3 - Regular\n⭐⭐⭐⭐ 4 - Bom\n⭐⭐⭐⭐⭐ 5 - Excelente\n\nSua opinião é muito importante para nós! 🙏');
-  window.open('https://wa.me/'+num+'?text='+msg,'_blank');
+  var msg=('Olá, '+( o.cliente.nome||'')+'! 😊\n\nSeu pedido foi concluído. Ficou satisfeito com nosso atendimento e produto?\n\nAvalie de 1 a 5:\n⭐ 1 - Péssimo\n⭐⭐ 2 - Ruim\n⭐⭐⭐ 3 - Regular\n⭐⭐⭐⭐ 4 - Bom\n⭐⭐⭐⭐⭐ 5 - Excelente\n\nSua opinião é muito importante para nós! 🙏');
+  window.open(linkWpp(o.cliente.wpp,msg),'_blank');
 }
 
 // ═══════════════════════════════════════════════════
@@ -5260,7 +5276,7 @@ function renderFuncs(){
         '<div>'+
           '<strong style="font-size:14px;color:#F0F0F5">'+escHtml(f.nome)+'</strong>'+
           (f.cargo?'<span style="margin-left:8px;font-size:11px;color:rgba(255,255,255,.4)">'+escHtml(f.cargo)+'</span>':'')+
-          (f.wpp?'<br><a href="https://wa.me/'+f.wpp.replace(/\D/g,'')+'" target="_blank" style="font-size:11px;color:var(--brand)">'+escHtml(f.wpp)+'</a>':'')+
+          (f.wpp?'<br><a href="'+linkWpp(f.wpp)+'" target="_blank" style="font-size:11px;color:var(--brand)">'+escHtml(f.wpp)+'</a>':'')+
         '</div>'+
         '<div style="text-align:right">'+
           '<div style="font-size:10px;color:rgba(255,255,255,.4);margin-bottom:2px">'+mesNome+' · '+pct+'% de comissão</div>'+
@@ -6759,7 +6775,7 @@ function renderFornecedores(){
     var valorNotas=notas.filter(function(n){return n.fornecedorId===x.id;}).reduce(function(s,n){return s+(parseFloat(n.total)||0);},0);
     return'<tr>'+
       '<td><strong>'+escHtml(x.nome)+'</strong>'+(x.email?'<br><span style="font-size:11px;color:rgba(255,255,255,.45)">'+escHtml(x.email)+'</span>':'')+'</td>'+
-      '<td style="font-size:12px">'+(x.wpp?'<a href="https://wa.me/'+x.wpp.replace(/\D/g,'')+'" target="_blank" style="color:var(--brand)">'+x.wpp+'</a>':'—')+'</td>'+
+      '<td style="font-size:12px">'+(x.wpp?'<a href="'+linkWpp(x.wpp)+'" target="_blank" style="color:var(--brand)">'+x.wpp+'</a>':'—')+'</td>'+
       '<td style="font-size:12px;color:rgba(255,255,255,.6)">'+(x.contato?escHtml(x.contato):'—')+'</td>'+
       '<td style="text-align:center">'+
         (nNotas?'<span class="badge bbl" title="'+fmt(valorNotas)+'">'+nNotas+'</span>':'<span style="color:rgba(255,255,255,.3)">—</span>')+
@@ -7245,8 +7261,16 @@ function editarDataParcelaVendaRapida(idx,data){
 
 function atualizarSelectCanalVendaRapida(){
   var sel=ge('vr-canal');if(!sel)return;
+  var atual=sel.value;
   var canais=getCanaisVenda().slice().sort(function(a,b){return a.nome.localeCompare(b.nome,'pt-BR');});
   sel.innerHTML='<option value="">Não informado</option>'+canais.map(function(c){return'<option value="'+c.nome+'">'+c.nome+'</option>';}).join('');
+  _selecionarCanalVR(atual);// trocar de tela no meio do preenchimento não perde o canal
+}
+// Seleciona o canal mesmo que ele já tenha sido excluído do cadastro
+function _selecionarCanalVR(nome){
+  var sel=ge('vr-canal');
+  if(nome&&!Array.from(sel.options).some(function(o){return o.value===nome;}))sel.add(new Option(nome,nome));
+  sel.value=nome||'';
 }
 function atualizarDatalistClientesVendaRapida(){
   var dl=ge('vr-clientes-list');if(!dl)return;
@@ -7258,7 +7282,21 @@ function atualizarDatalistVendedoresVendaRapida(){
   dl.innerHTML=funcs.map(function(f){return'<option value="'+f.nome+'">';}).join('');
 }
 
+// Venda em edição: a original só muda quando a pessoa salva
+var _vrEditando=null;
+function marcarEdicaoVendaRapida(venda){
+  _vrEditando=venda?{id:venda.id,forma:val('vr-forma-pgto'),pgto:_assinaturaPgtoVR()}:null;
+  ge('vr-form-titulo').textContent=venda?'Editar Venda #'+venda.num:'Nova Venda Rápida';
+  ge('vr-btn-salvar').textContent=venda?'💾 Salvar alterações':'💾 Registrar Venda';
+  var av=ge('vr-editando');av.style.display=venda?'block':'none';
+  av.innerHTML=venda?'A venda original só muda quando você salvar. <button class="btn btn-out btn-sm" style="margin-left:8px" onclick="limparVendaRapida()">Cancelar edição</button>':'';
+}
+// Tudo que define as contas a receber; se não mudou, as contas da venda ficam como estão
+function _assinaturaPgtoVR(){
+  return JSON.stringify([getVendaRapidaTotal(),getDatasParcelasVendaRapida()].concat(['vr-data','vr-forma-pgto','vr-meio-pgto','vr-avista-vencimento','vr-entrada-pct','vr-entrada-ja-paga','vr-entrada-vencimento','vr-entrega-data','vr-parc-num'].map(val)));
+}
 function limparVendaRapida(){
+  marcarEdicaoVendaRapida(null);
   setVal('vr-data',hoje());setVal('vr-pedido','');setVal('vr-cliente','');setVal('vr-canal','');setVal('vr-vendedor','');
   setVal('vr-desconto','0');setVal('vr-frete','0');setVal('vr-obs','');
   setVal('vr-forma-pgto','avista');setVal('vr-meio-pgto','PIX');
@@ -7332,9 +7370,13 @@ function salvarVendaRapida(){
     parcelado:'Parcelado '+(parseInt(val('vr-parc-num'))||2)+'x'
   }[forma];
 
+  var ed=_vrEditando,hist=getHist();
+  var idxAnt=ed?hist.findIndex(function(h){return h.id===ed.id;}):-1,anterior=idxAnt>=0?hist[idxAnt]:null;
+  var mesmoPgto=!!anterior&&_assinaturaPgtoVR()===ed.pgto;
+
   var venda={
-    id:'vr'+Date.now(),
-    num:nextNumPorTipo('servico'),// numeração própria, prefixo de serviço para não conflitar com orçamentos
+    id:anterior?anterior.id:'vr'+Date.now(),
+    num:anterior?anterior.num:nextNumPorTipo('servico'),// numeração própria, prefixo de serviço para não conflitar com orçamentos
     data:data,
     status:'Aprovado',// vendas rápidas já entram aprovadas — é uma venda que já aconteceu
     tipoRegistro:'venda_rapida',
@@ -7358,17 +7400,33 @@ function salvarVendaRapida(){
     _estoqueBaixado:false,_contasGeradas:false
   };
 
-  var hist=getHist();
-  hist.unshift(venda);
+  if(anterior){
+    venda.cliente=Object.assign({},anterior.cliente,{nome:venda.cliente.nome});
+    if(mesmoPgto){venda.pgto=anterior.pgto;venda.parcelas=anterior.parcelas;}
+    venda=Object.assign({},anterior,venda);
+    hist[idxAnt]=venda;
+  }else hist.unshift(venda);
   var okVenda=saveHist(hist);
   if(!okVenda)return;// gravarSeguro já avisou o usuário — não continua nem finge sucesso
+  if(anterior)reverterEstoqueVenda(anterior,'Reversão — edição de venda rápida');
 
   // Reaproveita exatamente a mesma lógica usada quando um orçamento é aprovado
   baixarEstoquePorAprovacao(venda);
   venda._estoqueBaixado=true;
 
   // Gera as Contas a Receber conforme a forma de pagamento escolhida
-  gerarContasReceberVendaRapida(venda,totalVenda);
+  var contasAnt=anterior?getContasReceber().filter(function(c){return c.orcId===venda.id;}):[];
+  if(mesmoPgto&&contasAnt.length){
+    saveContasReceber(getContasReceber().map(function(c){return c.orcId===venda.id?Object.assign({},c,{clienteNome:venda.cliente.nome}):c;}));
+  }else{
+    if(contasAnt.length)saveContasReceber(getContasReceber().filter(function(c){return c.orcId!==venda.id;}));
+    gerarContasReceberVendaRapida(venda,totalVenda);
+    // mesma forma e mesmo número de parcelas: o que já foi pago continua pago
+    if(contasAnt.length&&ed.forma===forma){
+      var novas=getContasReceber(),n=0,mesmas=novas.filter(function(c){return c.orcId===venda.id;}).length===contasAnt.length;
+      if(mesmas){novas.forEach(function(c){if(c.orcId!==venda.id)return;var a=contasAnt[n++];if(a.status==='pago'&&c.status!=='pago'){c.status='pago';c.dataPgto=a.dataPgto;c.formaPgto=a.formaPgto;}});saveContasReceber(novas);}
+    }
+  }
   venda._contasGeradas=true;
   var histAtualizado=getHist();
   var idx=histAtualizado.findIndex(function(h){return h.id===venda.id;});
@@ -7392,7 +7450,7 @@ function salvarVendaRapida(){
 
   limparVendaRapida();
   renderVendasRapidas();
-  _vrOpOk('✅ Venda registrada! Estoque, receita e indicadores já foram atualizados automaticamente.');
+  _vrOpOk(anterior?'✅ Venda #'+escHtml(venda.num)+' atualizada.':'✅ Venda registrada! Estoque, receita e indicadores já foram atualizados automaticamente.');
 }
 
 function renderVendasRapidas(){
@@ -7423,14 +7481,49 @@ function renderVendasRapidas(){
 
 function editarVendaRapida(id){
   var h=getHist().find(function(x){return x.id===id;});if(!h)return;
-  setVal('vr-data',h.data);sincronizarVencimentoEntradaVR();setVal('vr-canal',h.canalVenda||'');setVal('vr-pedido',h.pedidoRef||'');
+  limparVendaRapida();
+  setVal('vr-data',h.data);sincronizarVencimentoEntradaVR();_selecionarCanalVR(h.canalVenda);setVal('vr-pedido',h.pedidoRef||'');
   setVal('vr-cliente',h.cliente.nome==='Cliente não identificado'?'':h.cliente.nome);
   setVal('vr-vendedor',h.vendedor||'');
   setVal('vr-desconto',h.descGeral||'0');setVal('vr-frete',h.frete||'0');setVal('vr-obs',h.obs||'');
   ge('vr-itens-body').innerHTML='';vrIid=0;
   (h.items||[]).forEach(function(it){addVendaRapidaItem(it.desc,it.qty,it.price,(it.custo||0)/Math.max(it.qty,1));});
-  // remove o registro antigo (será re-salvo ao clicar em Registrar Venda de novo)
-  deletarVendaRapida(id,true);
+  if(h.obs){ge('vr-obs-toggle').style.display='none';ge('vr-obs-wrap').style.display='block';}
+  restaurarPgtoVendaRapida(h);
+  marcarEdicaoVendaRapida(h);
+  ge('vr-form-titulo').scrollIntoView({block:'center'});
+}
+// Preenche a forma de pagamento da venda aberta, a partir do que foi salvo nela e nas contas a receber
+function restaurarPgtoVendaRapida(h){
+  var p=String(h.pgto||''),contas=getContasReceber().filter(function(c){return c.orcId===h.id;});
+  var forma=h.parcelas&&h.parcelas.n>1?'parcelado':/^Entrada/.test(p)?'entrada_restante':/a receber$/.test(p)?'avista_pendente':'avista';
+  if(forma==='avista'){
+    var meio=p.replace(/^À vista — /,'');
+    if(Array.from(ge('vr-meio-pgto').options).some(function(o){return o.value===meio;}))setVal('vr-meio-pgto',meio);
+  }else if(forma==='avista_pendente'){
+    if(contas[0])setVal('vr-avista-vencimento',contas[0].vencimento);
+  }else if(forma==='entrada_restante'){
+    var e=contas.find(function(c){return c.parcela==='Entrada';}),r=contas.find(function(c){return c.parcela==='Restante';});
+    if(e){
+      var pct=String(e.obs||'').match(/([\d.]+)%/);if(pct)setVal('vr-entrada-pct',pct[1]);
+      setVal('vr-entrada-ja-paga',e.status==='pago'?'sim':'nao');setVal('vr-entrada-vencimento',e.vencimento);vrEntradaVencEditado=e.vencimento!==h.data;
+    }
+    if(r)setVal('vr-entrega-data',r.vencimento);
+  }else{
+    var ps=h.parcelas.parcelas||[];
+    setVal('vr-parc-num',h.parcelas.n);
+    if(ps[0])setVal('vr-parc-primeira-data',ps[0].data);
+    vrParcDatasEditadas={};ps.forEach(function(x,i){if(x.data)vrParcDatasEditadas[i]=x.data;});
+  }
+  setVal('vr-forma-pgto',forma);toggleFormaPgtoVendaRapida();calcularVendaRapida();
+}
+// Devolve ao estoque o que a venda baixou, inclusive nas variações
+function reverterEstoqueVenda(venda,motivo){
+  if(venda._estoqueBaixado===false)return;
+  (venda.items||[]).forEach(function(it){
+    var a=resolverProdutoEVariacaoPorDescricao(it.desc||''),q=Math.abs(parseFloat(it.qty)||0);
+    if(a.produto)ajustarEstoque(a.produto.id,q,motivo,venda.id,a.variacao?a.variacao.id:undefined);
+  });
 }
 function deletarVendaRapida(id,silencioso){
   if(!silencioso){abrirDelFin('venda-rapida:'+id,'Excluir esta venda? Isso reverte a entrada no estoque e remove contas a receber associadas.','⚠️ Excluir venda','btn btn-danger');return;}
@@ -7438,14 +7531,12 @@ function deletarVendaRapida(id,silencioso){
   var venda=hist.find(function(h){return h.id===id;});
   if(venda){
     // reverte estoque
-    (venda.items||[]).forEach(function(it){
-      var prod=getProdutos().find(function(p){return p.nome===it.desc;});
-      if(prod&&prod.controlaEstoque)ajustarEstoque(prod.id,Math.abs(parseFloat(it.qty)||0),'Reversão — exclusão de venda rápida',venda.id);
-    });
+    reverterEstoqueVenda(venda,'Reversão — exclusão de venda rápida');
     // remove contas a receber associadas
     saveContasReceber(getContasReceber().filter(function(c){return c.orcId!==id;}));
   }
   saveHist(hist.filter(function(h){return h.id!==id;}));
+  if(_vrEditando&&_vrEditando.id===id)limparVendaRapida();
   renderVendasRapidas();
 }
 
@@ -7860,7 +7951,7 @@ function cobrarCliente(id){
   var c=getContasReceber().find(function(x){return x.id===id;});
   if(!c||!c.clienteWpp)return;
   var msg='Olá, '+c.clienteNome+'! 👋\n\nPassando para lembrar sobre a parcela '+c.parcela+' do orçamento #'+c.orcNum+', no valor de '+fmt(c.valor)+', com vencimento em '+fmtDt(c.vencimento)+'.\n\nFico à disposição para qualquer dúvida!';
-  window.open('https://wa.me/'+c.clienteWpp.replace(/\D/g,'')+'?text='+encodeURIComponent(msg),'_blank');
+  window.open(linkWpp(c.clienteWpp,msg),'_blank');
 }
 
 // ═══════════════════════════════════════════════════
@@ -9521,7 +9612,7 @@ function renderDash(){
           '<div style="font-size:10px;color:'+(c.followup<hoje2?'var(--red)':'rgba(255,255,255,.4)')+'">'+fmtDt(c.followup)+(c.followup<hoje2?' · Atrasado':' · Hoje')+'</div>'+
         '</div>'+
         '<div style="display:flex;gap:4px;flex-shrink:0">'+
-          (c.wpp?'<button class="btn btn-wpp btn-sm" onclick="window.open(\'https://wa.me/'+c.wpp.replace(/\D/g,'')+'\',\'_blank\')" title="WhatsApp">💬</button>':'')+
+          (c.wpp?'<button class="btn btn-wpp btn-sm" onclick="window.open(\''+linkWpp(c.wpp)+'\',\'_blank\')" title="WhatsApp">💬</button>':'')+
           '<button class="btn btn-out btn-sm" onclick="editCliente(\''+c.id+'\')" title="Editar">✏️</button>'+
         '</div>'+
       '</div>';
@@ -9559,7 +9650,7 @@ function renderDash(){
               '<div style="font-size:10px;color:rgba(255,255,255,.4)">Sem contato há '+diasInativo+' dias</div>'+
             '</div>'+
             '<div style="display:flex;gap:4px;flex-shrink:0">'+
-              (c.wpp?'<button class="btn btn-wpp btn-sm" onclick="window.open(\'https://wa.me/'+c.wpp.replace(/\D/g,'')+'\',\'_blank\')" title="WhatsApp">💬</button>':'')+
+              (c.wpp?'<button class="btn btn-wpp btn-sm" onclick="window.open(\''+linkWpp(c.wpp)+'\',\'_blank\')" title="WhatsApp">💬</button>':'')+
               '<button class="btn btn-out btn-sm" onclick="editCliente(\''+c.id+'\')" title="Editar">✏️</button>'+
             '</div>'+
           '</div>';
@@ -9642,7 +9733,7 @@ function cobrarTodosPendentes(){
     var nome=h.cliente.nome||'cliente';
     var total=fmt(calcHistTotal(h));
     var msg='Olá '+nome+'! 😊 Passando para saber se teve a chance de avaliar o orçamento *#'+h.num+'* no valor de *'+total+'*. Posso ajudar com alguma dúvida?';
-    window.open('https://wa.me/'+wpp+'?text='+encodeURIComponent(msg),'_blank');
+    window.open(linkWpp(wpp,msg),'_blank');
     if(i<pendentes.length)setTimeout(proxMsg,1200);
   }
   proxMsg();
@@ -9753,11 +9844,11 @@ function renderDashReativar(){
   el.innerHTML=reativar.map(function(c){
     var cli=clientes.find(function(x){return x.nome.toLowerCase()===c.nome.toLowerCase();});
     var wpp=cli&&cli.wpp?cli.wpp.replace(/\D/g,''):'';
-    var msg=encodeURIComponent('Olá, '+c.nome+'! Tudo bem? Faz um tempo que não fazemos um pedido juntos. Temos novidades — quer dar uma olhada?');
+    var msg='Olá, '+c.nome+'! Tudo bem? Faz um tempo que não fazemos um pedido juntos. Temos novidades — quer dar uma olhada?';
     return'<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(255,255,255,.03);border-radius:8px;margin-bottom:5px">'+
       '<div style="min-width:0;flex:1"><div style="font-size:12px;color:#F0F0F5;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+escHtml(c.nome)+'</div>'+
       '<div style="font-size:10px;color:var(--yellow)">há '+c.dias+' dias sem comprar</div></div>'+
-      (wpp?'<a href="https://wa.me/55'+wpp+'?text='+msg+'" target="_blank" class="btn btn-wpp btn-sm" style="padding:3px 8px;font-size:10px;margin-left:8px">💬 Reativar</a>':'')+
+      (wpp?'<a href="'+linkWpp(wpp,msg)+'" target="_blank" class="btn btn-wpp btn-sm" style="padding:3px 8px;font-size:10px;margin-left:8px">💬 Reativar</a>':'')+
     '</div>';
   }).join('');
 }
@@ -9932,7 +10023,7 @@ function buildWppMsg(){
   m+='\n_'+(getCfg().nome||'')+(getCfg().tel?' · '+getCfg().tel:'')+'_';
   return m;
 }
-function enviarWpp(){var num=val('cli-wpp').replace(/\D/g,''),msg=encodeURIComponent(buildWppMsg());window.open(num?'https://wa.me/'+num+'?text='+msg:'https://wa.me/?text='+msg,'_blank');}
+function enviarWpp(){window.open(linkWpp(val('cli-wpp'),buildWppMsg()),'_blank');}
 function enviarEmail(){
   var cfg=getCfg(),items=getItems(),t=calcTotaisFull();
   var subj=encodeURIComponent('Orçamento #'+val('orc-num')+' — '+(cfg.nome||'Empresa'));
@@ -9955,13 +10046,15 @@ function enviarEmail(){
 // LINK PÚBLICO
 // ═══════════════════════════════════════════════════
 function gerarLinkPublico(){
-  var estado=capturarEstado();var cfg=getCfg();estado.cfg=cfg;
-  // O link vai para o cliente: não leva custo nem margem
-  delete estado.custoCalc;delete estado.margemCalc;
-  estado.items.forEach(function(it){delete it.custo;delete it.ref;});
+  // O link vai para o cliente: leva só o que a página dele mostra (nada de custo, margem, meta ou contatos)
+  function so(o,campos){var r={};campos.forEach(function(k){if(o[k]!=null&&o[k]!=='')r[k]=o[k];});return r;}
+  var e=capturarEstado(),estado=so(e,['num','data','validade','desc','descGeral','frete','pgto','prazo','entrega']);
+  estado.cliente={nome:e.cliente.nome};
+  estado.items=e.items.map(function(it){return so(it,['desc','qty','price','di','sub']);});
+  estado.cfg=so(getCfg(),['nome','slogan','cnpj','tel','banco']);
   var encoded=btoa(unescape(encodeURIComponent(JSON.stringify(estado))));
   var base=window.location.href.split('?')[0].split('#')[0];
-  var link=base+'?orc='+encoded;
+  var link=base+'?orc='+encodeURIComponent(encoded);
   ge('link-publico-box').innerHTML='<a href="'+link+'" target="_blank" style="color:var(--brand)">'+link.substring(0,80)+'...</a>';
   ge('link-publico-box').setAttribute('data-link',link);
   ge('modal-link').className='modal-overlay open';
@@ -9976,7 +10069,7 @@ function copiarLink(){
     if(box){var inp=document.createElement('input');inp.value=link;inp.style.cssText='position:fixed;top:-99px;left:0';document.body.appendChild(inp);inp.select();try{document.execCommand('copy');if(btn){var orig=btn.textContent;btn.textContent='✅ Copiado!';setTimeout(function(){btn.textContent=orig;},2500);}}catch(e){}document.body.removeChild(inp);}
   });
 }
-function enviarLinkWpp(){var link=ge('link-publico-box').getAttribute('data-link')||'';var num=val('cli-wpp').replace(/\D/g,'');var msg=encodeURIComponent('Olá! Segue o seu orçamento: '+link);window.open(num?'https://wa.me/'+num+'?text='+msg:'https://wa.me/?text='+msg,'_blank');}
+function enviarLinkWpp(){var link=ge('link-publico-box').getAttribute('data-link')||'';window.open(linkWpp(val('cli-wpp'),'Olá! Segue o seu orçamento: '+link),'_blank');}
 function closeLinkModal(){ge('modal-link').className='modal-overlay';}
 
 // ═══════════════════════════════════════════════════
@@ -9991,6 +10084,10 @@ function limparForm(){
   }
   window._confirmarLimparForm=false;
   ['cli-nome','cli-doc','cli-wpp','cli-email','cli-cep','cli-end','orc-desc','prazo','obs','orc-vendedor'].forEach(function(id){setVal(id,'');});
+  // dados fiscais do cliente anterior não passam para o próximo
+  setVal('cli-tipo-pessoa','PF');setVal('cli-ie','');
+  var nf=ge('cli-exige-nf');if(nf){nf.checked=false;nf._tocado=false;}
+  onTipoPessoaChange();
   setVal('inp-desc','0');setVal('inp-frete','0');setVal('num-parcelas','');
   setVal('orc-status','Aguardando aprovação');setVal('pgto','À vista');setVal('entrega','A definir');
   setVal('tipo-preco','varejo');setVal('modo-opcoes','simples');
@@ -10099,7 +10196,7 @@ function aplicarTemplateFU(tipo){
 function enviarFollowupWpp(){
   var msg=val('fu-mensagem');if(!msg){_fuErro('A mensagem está vazia.');return;}
   var wpp=ge('fu-cliente-wpp').textContent.replace(/\D/g,'');
-  window.open(wpp?'https://wa.me/'+wpp+'?text='+encodeURIComponent(msg):'https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+  window.open(linkWpp(wpp,msg),'_blank');
   closeFollowupModal();
 }
 function closeFollowupModal(){ge('modal-followup').className='modal-overlay';}
@@ -10176,7 +10273,7 @@ function enviarFollowupMassa(){
         .replace(/\[VALOR\]/g,fmt(calcHistTotal(h)))
         .replace(/\[VALIDADE\]/g,addDays(h.data,h.validade));
       var wpp=h.cliente.wpp.replace(/\D/g,'');
-      window.open('https://wa.me/'+wpp+'?text='+encodeURIComponent(msg),'_blank');
+      window.open(linkWpp(wpp,msg),'_blank');
       enviados++;
       ge('fu-massa-progresso-txt').textContent=enviados+'/'+total;
       ge('fu-massa-progresso-bar').style.width=Math.round((enviados/total)*100)+'%';
@@ -11379,10 +11476,17 @@ function checkLinkPublico(){
   var params=new URLSearchParams(window.location.search),orc=params.get('orc');
   if(!orc)return false;
   try{
-    var h=JSON.parse(decodeURIComponent(escape(atob(orc)))),cfg=h.cfg||{};
+    // O conteúdo vem do endereço, que qualquer um pode montar: todo texto é tratado como texto, nunca como código
+    function limpo(v){
+      if(typeof v==='string')return escHtml(v);
+      if(Array.isArray(v))return v.map(limpo);
+      if(v&&typeof v==='object'){var o={};Object.keys(v).forEach(function(k){o[k]=limpo(v[k]);});return o;}
+      return v;
+    }
+    var h=limpo(JSON.parse(decodeURIComponent(escape(atob(orc.replace(/ /g,'+')))))),cfg=h.cfg||{};
     var items=h.items||[],sub=items.reduce(function(a,x){return a+calcItemSub(x);},0);
     var dv=sub*(parseFloat(h.descGeral)||0)/100,frete=parseFloat(h.frete)||0,total=sub-dv+frete;
-    document.body.innerHTML='<div style="max-width:820px;margin:0 auto;padding:20px;font-family:Segoe UI,sans-serif;background:#F4F4F4;min-height:100vh"><div style="background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.1)">'+
+    document.body.innerHTML='<div style="max-width:820px;margin:0 auto;padding:20px;font-family:Segoe UI,sans-serif;background:#F4F4F4;min-height:100vh"><div style="background:#fff;color:#222;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.1)">'+
       '<div style="background:#111;padding:22px 28px;display:flex;justify-content:space-between;align-items:flex-start;border-bottom:4px solid #FF6B00">'+
         '<div><div style="font-size:19px;font-weight:700;color:#fff">'+(cfg.nome||'Empresa')+'</div>'+
         (cfg.slogan?'<div style="font-size:10px;color:rgba(255,255,255,.4);font-style:italic">'+cfg.slogan+'</div>':'')+
@@ -11504,8 +11608,7 @@ function verificarAutoFollowups(){
 function enviarAutoFollowupUm(id){
   var h=getHist().find(function(x){return x.id===id;});if(!h)return;
   var msg=montarMsgFollowup(h,'followup');
-  var num=h.cliente.wpp.replace(/\D/g,'');
-  window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank');
+  window.open(linkWpp(h.cliente.wpp,msg),'_blank');
   // registrar como enviado
   var log=getAutoLog();
   log.push({tipo:'followup_enviado',orcNum:h.num,cliente:h.cliente.nome,criadoEm:hoje()});
