@@ -59,7 +59,9 @@ Integrações externas são opcionais e não substituem o `localStorage`:
 - `orcpro_produtos` guarda só os produtos da pessoa. A base da XBZ fica no Supabase e é lida pelo Gerador
   (`catalogo.html`, com cópia de 12 h em IndexedDB). As outras telas a consultam por `motorXbz()`; não importar a base para o `localStorage`.
 - A base tem o preço de custo: só é lida com o token do login (`_tokenSupa`), nunca com a chave pública. O link do cliente não a consulta.
-- A margem do app é uma só (`getMargem()`/`setMargem()`, tela Personalização). O Gerador começa com ela e pode usar outra só no pedido.
+- A margem do app é uma só (`getMargem()`/`setMargem()`, tela Precificação). O Gerador começa com ela e pode usar outra só no pedido.
+- O que a pessoa paga em cada personalização (DTF Têxtil, DTF UV, Coconut Ice) fica em `orcpro_pers_valores`, aba Meus valores da Precificação.
+  Só ela preenche: não colocar valores de fornecedor no código (o repo é público).
 - `ehCopiaXbz(p)` reconhece as cópias antigas nunca editadas: somem das buscas e só são apagadas pela pessoa, em Produtos.
 - Ao apagar vários registros de uma vez, gravar os ids em `orcpro_excluidos`: o sync ignora quedas grandes na lista e os traria de volta.
 

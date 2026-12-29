@@ -1709,7 +1709,7 @@ var TAXAS={imposto:"",cartao:"",minima:""};
   try{ var i=parseFloat(JSON.parse(localStorage.getItem("orcpro_ct_config")||"{}").impostoPct); if(i>0) TAXAS.imposto=String(i).replace(".",","); }catch(e){} // já informado na Precificação
 })();
 function guardarTaxas(){ try{ localStorage.setItem("arzn-taxas-v1",JSON.stringify(TAXAS)); }catch(e){} }
-/* a margem do app fica no Orçamento Pro (Personalização, aba Margem). O pedido começa com ela e pode ter outra, só dele */
+/* a margem do app fica no Orçamento Pro (tela Precificação). O pedido começa com ela e pode ter outra, só dele */
 function margemDoApp(){ return app&&app.getMargem?app.getMargem():""; }
 var MARGEM_APP=margemDoApp(); S.margem=MARGEM_APP;
 function conferirMargemApp(){ var m=margemDoApp(); if(m===MARGEM_APP) return mostrarMargem(); if(S.margem===MARGEM_APP) S.margem=m; MARGEM_APP=m; mostrarMargem(); recalcular(); }
