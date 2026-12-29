@@ -7257,7 +7257,7 @@ function dataPrazoEntrega(iso,prazo){
   while(n>0){d.setDate(d.getDate()+1);if(!uteis||(d.getDay()!==0&&d.getDay()!==6))n--;}
   return d.toISOString().substring(0,10);
 }
-// inicio (opcional): dia da aprovação, de onde contam a entrada e a entrega no pagamento 50% + 50%
+// inicio (opcional): dia da aprovação, de onde contam os prazos em dias e o 50% + 50%
 function gerarContasReceber(h,inicio){
   var total=calcHistTotal(h);
   var contas=getContasReceber();
@@ -7283,6 +7283,17 @@ function gerarContasReceber(h,inicio){
       contas.push({
         id:'rec'+agora+'_'+(i+1),orcId:h.id,orcNum:h.num,clienteNome:h.cliente.nome||'—',clienteWpp:h.cliente.wpp||'',
         parcela:x[0],valor:x[1],vencimento:x[2],status:'pendente',dataPgto:'',formaPgto:'',obs:x[3]
+      });
+    });
+  }else if(/^\d+(\/\d+)* dias$/.test(h.pgto||'')){
+    // "30 dias", "30/60 dias", "30/60/90 dias": uma conta por vencimento; os centavos que sobram vão na última
+    var dias=h.pgto.replace(' dias','').split('/'),cota=Math.round(total*100/dias.length)/100,lote=Date.now();
+    dias.forEach(function(n,i){
+      var venc=new Date((inicio||h.data)+'T12:00');venc.setDate(venc.getDate()+parseInt(n));
+      contas.push({
+        id:'rec'+lote+'_'+(i+1),orcId:h.id,orcNum:h.num,clienteNome:h.cliente.nome||'—',clienteWpp:h.cliente.wpp||'',
+        parcela:(i+1)+'/'+dias.length,valor:i<dias.length-1?cota:total-cota*(dias.length-1),vencimento:venc.toISOString().substring(0,10),
+        status:'pendente',dataPgto:'',formaPgto:'',obs:n+' dias'
       });
     });
   }else{
