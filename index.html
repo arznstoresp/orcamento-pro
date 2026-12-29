@@ -11069,7 +11069,7 @@ function peRenderValores(abrir){
       var r='<div class="pe-linha"><div class="pe-linha-topo"><input id="'+k+'-n'+i+'" aria-label="Nome" placeholder="'+(area?'Nome da opção (ex.: Normal, Turbo, A4)':'Tipo ou tamanho')+'" value="'+escHtml(l.nome)+'" onchange="'+cl('nome')+'"><button type="button" class="btn btn-out btn-sm" aria-label="Excluir" onclick="pvTirarLinha('+a+',this)">×</button></div><div class="pe-faixas">';
       if(!area)return r+PV_FAIXAS.map(function(f){return num(f===1?'1 a 49':f===1000?'1.000 ou mais':'A partir de '+f,(l.precos||{})[f],'pvSalvarPreco('+a+','+f+',this.value)','R$');}).join('')+'</div></div>';
       r+='<label>Como você paga<select onchange="'+cl('por')+'"><option value="metro"'+(m?' selected':'')+'>Por metro</option><option value="folha"'+(m?'':' selected')+'>Por folha</option></select></label>'+
-        num(m?'Valor do metro (R$)':'Valor da folha (R$)',l.preco,cl('preco'))+num(m?'Largura do rolo (cm)':'Largura (cm)',l.larg,cl('larg'))+(m?'':num('Altura (cm)',l.alt,cl('alt')))+'</div>';
+        num(m?'Valor do metro (R$)':'Valor da folha (R$)',l.preco,cl('preco'))+num(m?'Largura do rolo (cm)':'Largura (cm)',l.larg,cl('larg'))+(m?num('Compra mínima (m)',l.minimo,cl('minimo'),'se houver'):num('Altura (cm)',l.alt,cl('alt')))+'</div>';
       (l.faixas||[]).forEach(function(f,j){r+='<div class="pe-desc">'+num((l.exata?'A partir de (':'Acima de (')+un+')',f.acima,'pvSalvarFaixa('+a+','+j+',\'acima\',this.value)')+num('Passa a custar (R$)',f.preco,'pvSalvarFaixa('+a+','+j+',\'preco\',this.value)')+'<button type="button" class="btn btn-out btn-sm" aria-label="Excluir faixa" onclick="pvTirarFaixa('+a+','+j+')">×</button></div>';});
       r+='<div class="pe-op">'+(m?cx('inteiro','Só vende metro inteiro'):'')+((l.faixas||[]).length?cx('exata','A quantidade exata já paga o preço menor'):'')+'<button type="button" class="btn btn-out btn-sm" onclick="pvNovaFaixa('+a+')">＋ Preço menor por quantidade</button></div>';
       return r+'</div>';
@@ -11104,7 +11104,7 @@ function pvCompra(l,q,artes,esp){
     }
   });
   if(naoCabe)return{op:l.id,nome:nome,erro:'a arte não cabe'};
-  var passo=folha||l.inteiro?1:0.01,qtd=Math.max(passo,Math.ceil(uso/passo-1e-6)*passo),preco=_pvPrecoFaixa(l,qtd),tot=qtd*preco,sobra=false;
+  var passo=folha||l.inteiro?1:0.01,qtd=Math.max(passo,folha?0:pvNum(l.minimo),Math.ceil(uso/passo-1e-6)*passo),preco=_pvPrecoFaixa(l,qtd),tot=qtd*preco,sobra=false;
   // às vezes comprar um pouco mais entra na faixa seguinte e sai mais barato
   (l.faixas||[]).forEach(function(f){
     var a=pvNum(f.acima);if(!(a>0))return;
