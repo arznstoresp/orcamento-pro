@@ -5862,7 +5862,7 @@ function resolverProdutoEVariacaoPorDescricao(desc,prods){
   prods=prods||getProdutos();
   var d=_normNome(desc),melhor=null,nada={produto:null,variacao:null};
   if(!d)return nada;
-  var simples=prods.find(function(p){return p.nome===desc&&!(p.variacoes&&p.variacoes.length);});
+  var simples=prods.find(function(p){return !(p.variacoes&&p.variacoes.length)&&_nomesDoProduto(p).some(function(n){return n.nome===desc||(n.cor&&d===_normNome(n.nome+' — '+n.cor));});});
   if(simples)return{produto:simples,variacao:null};
   prods.forEach(function(p){
     if(!p.variacoes||!p.variacoes.length)return;
@@ -7408,7 +7408,7 @@ function confirmarNotaGrade(){
 // Cadastro a que o item da nota pertence; com nomes repetidos, o que já tem essa cor e tamanho
 function produtoDoItemNota(prods,it){
   var n=_normNome(it.nome),iguais=[];
-  prods.forEach(function(p){_nomesDoProduto(p).forEach(function(x){if(_normNome(x.nome)===n)iguais.push({p:p,cor:it.cor||x.cor});});});
+  prods.forEach(function(p){_nomesDoProduto(p).forEach(function(x){if(_normNome(x.nome)===n)iguais.push({p:p,cor:it.cor||x.cor,simples:!(p.variacoes&&p.variacoes.length)&&!!x.cor&&(!it.cor||_normNome(it.cor)===_normNome(x.cor))});});});
   return iguais.find(function(x){return acharVariacao(x.p,x.cor,it.tamanho,it.modelo);})||iguais[0]||null;
 }
 
@@ -7502,6 +7502,8 @@ function saveNota(){
       produtosNovos.push(prod.nome);
     }
 
+    // nome antigo que já dizia a cor (ex.: caneca branca de outra marca): entra no estoque do próprio produto
+    if(achado&&achado.simples)temVariacaoInformada=false;
     if(temVariacaoInformada){
       var nVar=(prod.variacoes||[]).length;
       var variacao=obterVariacao(prod,cor,it.tamanho,it.modelo);
@@ -7514,6 +7516,12 @@ function saveNota(){
       }
       produtosParaAjustar.push({id:prod.id,qty:it.qty,variacaoId:variacao.id});
     }else if(prod.controlaEstoque){
+      // caneca: o cadastro guarda só a peça em branco, então o custo dela é o da última compra
+      if(prod.cat==='Canecas'&&custoUnitario>0&&(prod.custoData||'')<=data){
+        var custoAntes=parseFloat(prod.custo)||0,custoNovo=Number(custoUnitario.toFixed(2));
+        if(custoAntes>0&&Math.abs(custoAntes-custoNovo)>=.01)custosMudaram.push(prod.nome+': de '+fmt(custoAntes)+' para '+fmt(custoNovo));
+        prod.custo=custoNovo;prod.custoData=data;mudouCusto=true;
+      }
       produtosParaAjustar.push({id:prod.id,qty:it.qty,variacaoId:null});
     }
   });
@@ -7553,7 +7561,7 @@ function reverterEfeitosNota(nota){
   (nota.itens||[]).forEach(function(it){
     var achado=produtoDoItemNota(prods,it),prod=achado&&achado.p;
     if(!prod)return;
-    var temVariacaoInformada=it.cor||it.tamanho||it.modelo;
+    var temVariacaoInformada=!achado.simples&&(it.cor||it.tamanho||it.modelo);
     if(temVariacaoInformada&&prod.variacoes){
       var variacao=acharVariacao(prod,achado.cor,it.tamanho,it.modelo);
       if(variacao)ajustarEstoque(prod.id,-Math.abs(it.qty),'Reversão — edição/exclusão de nota',nota.id,variacao.id);
