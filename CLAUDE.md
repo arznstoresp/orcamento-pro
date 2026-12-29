@@ -65,6 +65,13 @@ Integrações externas são opcionais e não substituem o `localStorage`:
 - `ehCopiaXbz(p)` reconhece as cópias antigas nunca editadas: somem das buscas e só são apagadas pela pessoa, em Produtos.
 - Ao apagar vários registros de uma vez, gravar os ids em `orcpro_excluidos`: o sync ignora quedas grandes na lista e os traria de volta.
 
+## Avisos: retorno e estoque
+
+- Data de retorno do cliente (`followup`) só conta se `retornoValido(c, abertos)`: marcada pela pessoa (`retornoManual`) ou com orçamento em aberto.
+  Contadores, filtro e Dashboard usam essa função; não comparar `followup` com a data direto.
+- Aviso de estoque tem um critério só, `estoqueAbaixo(qtd,min)`: abaixo do mínimo, e mínimo 0 = sem aviso. Contar por produto (`produtoAbaixoDoMinimo`).
+- Pode haver mais de um produto com o mesmo nome (um por cor): procurar a variação em todos.
+
 ## Navegação: SPA de view única, tudo no DOM
 
 Não há roteador nem re-render por template. Todas as "telas" (`view-dash`,

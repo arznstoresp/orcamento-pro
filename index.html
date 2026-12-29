@@ -1402,7 +1402,7 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
           <select id="cli-filter-status" onchange="renderClientes()" style="max-width:160px">
             <option value="">Todos</option><option>Novo</option><option>Em contato</option>
             <option>Proposta enviada</option><option>Negociando</option><option>Fechado</option><option>Perdido</option>
-            <option value="followup_vencido">⚠️ Follow-up vencido</option>
+            <option value="followup_vencido">⚠️ Retorno atrasado</option>
           </select>
           <button class="btn btn-brand btn-sm" onclick="openClienteModal()">＋ Novo</button>
           <button class="btn btn-out btn-sm" onclick="downloadTemplateXlsCli()">📥 Modelo</button>
@@ -1414,7 +1414,7 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
             <th style="width:19%;cursor:pointer;user-select:none" onclick="sortCli('nome')">Nome <span id="cli-sort-nome" style="opacity:.6"></span></th>
             <th style="width:12%">WhatsApp</th><th style="width:15%">E-mail</th>
             <th style="width:10%">Status</th>
-            <th style="width:11%;cursor:pointer;user-select:none" onclick="sortCli('followup')">Follow-up <span id="cli-sort-followup" style="opacity:.6"></span></th>
+            <th style="width:11%;cursor:pointer;user-select:none" onclick="sortCli('followup')">Retorno <span id="cli-sort-followup" style="opacity:.6"></span></th>
             <th style="width:6%;cursor:pointer;user-select:none" onclick="sortCli('orc')">Orç. <span id="cli-sort-orc" style="opacity:.6"></span></th>
             <th style="width:27%"></th>
           </tr></thead><tbody id="cli-body"></tbody></table>
@@ -2065,7 +2065,7 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
       <div id="prod-estoque-fields" style="display:none;margin-top:10px">
         <div class="g2">
           <div><label class="lbl">Qtd. atual em estoque</label><input type="number" id="prod-estoque-qtd" value="0" min="0" step="1"></div>
-          <div><label class="lbl">Estoque mínimo (alerta)</label><input type="number" id="prod-estoque-min" value="5" min="0" step="1"></div>
+          <div><label class="lbl">Estoque mínimo (0 = sem aviso)</label><input type="number" id="prod-estoque-min" value="5" min="0" step="1"></div>
         </div>
         <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:6px">⚠️ Quando o estoque ficar igual ou abaixo do mínimo, você recebe um alerta no Dashboard e no Catálogo. A quantidade some automaticamente quando um orçamento com este item for aprovado, e aumenta ao cadastrar uma nota de compra.</div>
       </div>
@@ -2130,16 +2130,20 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
   </div>
 </div>
 
-<div class="modal-overlay" id="modal-ajuste-estoque-var">
+<div class="modal-overlay" id="modal-ajuste-estoque-var" style="z-index:1010">
   <div class="modal" style="width:520px">
-    <div class="modal-title">📦 Ajustar Estoque por Variação</div>
+    <div class="modal-title">📦 Acertar estoque</div>
     <input type="hidden" id="ajuste-estoque-prod-id">
     <p style="font-size:13px;color:rgba(255,255,255,.6);margin-bottom:10px" id="ajuste-estoque-nome-produto"></p>
     <div id="ajuste-estoque-lista" style="display:flex;flex-direction:column;gap:8px;max-height:380px;overflow-y:auto"></div>
-    <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:8px">A baixa automática nas vendas continua funcionando normalmente. Use isto só para corrigir o número manualmente quando precisar (ex: contagem física, ajuste de inventário).</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:0 13px">
+      <label for="ajuste-estoque-min" style="font-size:12px;color:rgba(255,255,255,.6)">Avisar quando ficar abaixo de<br><span style="font-size:10px;color:rgba(255,255,255,.4)">0 = não avisar sobre este produto</span></label>
+      <input type="number" id="ajuste-estoque-min" autocomplete="off" data-protegido-autofill="1" min="0" step="1" style="width:80px;text-align:center;padding:6px 8px">
+    </div>
+    <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:10px">Digite o que você contou na prateleira. As vendas continuam dando baixa sozinhas.</div>
     <div class="modal-footer">
       <button class="btn btn-out" onclick="closeAjusteEstoqueVariacoesModal()">Cancelar</button>
-      <button class="btn btn-brand" onclick="salvarAjusteEstoqueVariacoes()">💾 Salvar Ajustes</button>
+      <button class="btn btn-brand" onclick="salvarAjusteEstoqueVariacoes()">💾 Salvar</button>
     </div>
   </div>
 </div>
@@ -2147,9 +2151,9 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
 <div class="modal-overlay" id="modal-estoque-baixo">
   <div class="modal" style="width:640px">
     <div class="modal-title">
-      📦 Produtos com Estoque Baixo
+      📦 Produtos para repor
       <span style="margin-left:auto;display:flex;gap:7px;align-items:center;flex-wrap:wrap">
-        <button class="btn btn-brand btn-sm" onclick="abrirRelatorioCompraPorCategoria()">📋 Relatório por Categoria</button>
+        <button class="btn btn-brand btn-sm" onclick="abrirRelatorioCompraPorCategoria()">📋 Lista de compra</button>
       </span>
     </div>
     <input id="estoque-baixo-search" placeholder="🔍 Buscar produto..." style="margin-bottom:10px" oninput="renderEstoqueBaixoLista()">
@@ -2161,7 +2165,7 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
 <div class="modal-overlay" id="modal-relatorio-compra">
   <div class="modal" style="width:680px">
     <div class="modal-title">
-      📋 Relatório de Reposição por Categoria
+      📋 Lista de compra por categoria
       <span style="margin-left:auto;display:flex;gap:7px;align-items:center;flex-wrap:wrap">
         <button class="btn btn-out btn-sm" onclick="exportarRelatorioCompraExcel()">📊 Exportar Excel</button>
       </span>
@@ -3170,22 +3174,25 @@ function getVariacaoPorId(produto,variacaoId){
   return produto.variacoes.find(function(v){return v.id===variacaoId;})||null;
 }
 
-// ── Ajuste manual rápido do estoque de cada variação, sem precisar abrir o produto inteiro ──
-function abrirAjusteEstoqueVariacoes(produtoId){
+// ── Acerto rápido do estoque (produto simples ou com variações) e do mínimo, sem abrir o produto inteiro ──
+function abrirAjusteEstoque(produtoId){
   var produto=getProdutos().find(function(p){return p.id===produtoId;});
-  if(!produto||!produto.variacoes||!produto.variacoes.length)return;
+  if(!produto)return;
+  var min=parseFloat(produto.estoqueMin)||0;
+  // produto simples entra como uma linha só, sem id de variação
+  var linhas=produto.variacoes&&produto.variacoes.length?produto.variacoes:[{id:'',estoqueQtd:produto.estoqueQtd}];
   ge('ajuste-estoque-prod-id').value=produtoId;
-  ge('ajuste-estoque-nome-produto').textContent='Produto: '+produto.nome;
+  ge('ajuste-estoque-nome-produto').textContent=produto.nome;
+  setVal('ajuste-estoque-min',min);
   var lista=ge('ajuste-estoque-lista');
-  lista.innerHTML=produto.variacoes.map(function(v){
-    var min=parseFloat(produto.estoqueMin)||0;
+  lista.innerHTML=linhas.map(function(v){
     var qtd=parseFloat(v.estoqueQtd)||0;
-    var baixo=qtd<min;
+    var baixo=estoqueAbaixo(qtd,min);
     return'<div style="display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.04);border:1px solid '+(baixo?'var(--red-border)':'var(--dark-border2)')+';border-radius:8px;padding:9px 12px">'+
-      '<strong style="font-size:13px;color:#F0F0F5">'+formatarVariacao(v)+'</strong>'+
+      '<strong style="font-size:13px;color:#F0F0F5">'+(v.id?escHtml(formatarVariacao(v)):'Quantidade')+'</strong>'+
       '<div style="display:flex;align-items:center;gap:8px">'+
         (baixo?'<span style="font-size:10px;color:var(--red)">⚠️ abaixo do mín. ('+min+')</span>':'')+
-        '<input type="number" min="0" step="1" value="'+qtd+'" data-var-id="'+v.id+'" style="width:80px;text-align:center;padding:6px 8px">'+
+        '<input type="number" min="0" step="1" value="'+qtd+'" data-var-id="'+v.id+'" autocomplete="off" data-protegido-autofill="1" style="width:80px;text-align:center;padding:6px 8px">'+
       '</div>'+
     '</div>';
   }).join('');
@@ -3198,21 +3205,21 @@ function salvarAjusteEstoqueVariacoes(){
   var idx=prods.findIndex(function(p){return p.id===produtoId;});
   if(idx<0)return;
   var inputs=document.querySelectorAll('#ajuste-estoque-lista input[data-var-id]');
+  var prod=prods[idx];
   inputs.forEach(function(inp){
     var varId=inp.getAttribute('data-var-id');
-    var novoValor=parseFloat(inp.value)||0;
-    var vIdx=prods[idx].variacoes.findIndex(function(v){return v.id===varId;});
-    if(vIdx>=0){
-      var anterior=parseFloat(prods[idx].variacoes[vIdx].estoqueQtd)||0;
-      if(novoValor!==anterior){
-        prods[idx].variacoes[vIdx].estoqueQtd=novoValor;
-        registrarMovEstoque(produtoId,prods[idx].nome+' ('+formatarVariacao(prods[idx].variacoes[vIdx])+')',novoValor>anterior?'entrada':'saida',Math.abs(novoValor-anterior),'Ajuste manual',null);
-      }
-    }
+    var alvo=varId?(prod.variacoes||[]).find(function(v){return v.id===varId;}):prod;
+    if(!alvo)return;
+    var novoValor=Math.max(0,parseFloat(inp.value)||0),anterior=parseFloat(alvo.estoqueQtd)||0;
+    if(novoValor===anterior)return;
+    alvo.estoqueQtd=novoValor;
+    registrarMovEstoque(produtoId,prod.nome+(varId?' ('+formatarVariacao(alvo)+')':''),novoValor>anterior?'entrada':'saida',Math.abs(novoValor-anterior),'Ajuste manual',null);
   });
+  prod.estoqueMin=Math.max(0,parseFloat(val('ajuste-estoque-min'))||0);
   saveProdutos(prods);
   closeAjusteEstoqueVariacoesModal();
   renderCat();
+  if(ge('modal-estoque-baixo').classList.contains('open'))renderEstoqueBaixoLista();
 }
 
 // Expande/recolhe a lista completa de variações no badge compacto da tela de Catálogo.
@@ -3254,13 +3261,7 @@ function _atualizarSortIndicatorsCat(){
 function _renderCatKpis(f,todos){
   var bar=ge('cat-kpis-bar');if(!bar)return;
   var cats=new Set(f.map(function(p){return p.cat||'';}).filter(Boolean));
-  var baixos=f.filter(function(p){
-    if(p.variacoes&&p.variacoes.length>0){
-      var min=parseFloat(p.estoqueMin)||0;
-      return p.variacoes.some(function(v){return(parseFloat(v.estoqueQtd)||0)<min;});
-    }
-    return p.controlaEstoque&&(parseFloat(p.estoqueQtd)||0)<=(parseFloat(p.estoqueMin)||0);
-  });
+  var baixos=f.filter(produtoAbaixoDoMinimo);
   var totalValor=f.reduce(function(s,p){
     var q=getEstoqueTotalProduto(p)||0;
     var v=parseFloat(p.varejo)||0;
@@ -3269,7 +3270,7 @@ function _renderCatKpis(f,todos){
   bar.innerHTML=
     '<span class="badge bbl" title="Produtos filtrados">📦 '+f.length+' produto'+(f.length===1?'':'s')+'</span>'+
     (cats.size?'<span class="badge" style="background:rgba(255,255,255,.08);color:rgba(255,255,255,.7)" title="Categorias">🏷 '+cats.size+' categoria'+(cats.size===1?'':'s')+'</span>':'')+
-    (baixos.length?'<span class="badge br" title="Estoque baixo">⚠️ '+baixos.length+' estoque baixo'+'</span>':'')+
+    (baixos.length?'<span class="badge br" title="Estoque baixo">⚠️ '+baixos.length+' para repor</span>':'')+
     (totalValor>0?'<span class="badge" style="background:rgba(255,255,255,.08);color:var(--brand-l)" title="Valor total em estoque (varejo × qtd)">💰 '+fmt(totalValor)+' em estoque</span>':'');
 }
 function _preencherCatFiltroCategoria(){
@@ -3341,11 +3342,11 @@ function renderCat(){
   ge('cat-copias').innerHTML=copias?'<div class="info-box" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span>'+copias+' produto(s) são cópias da XBZ e já aparecem na busca, com preço e estoque do dia.</span><button class="btn btn-out btn-sm" onclick="abrirCopiasXbz()">Conferir e limpar</button></div>':'';
 
   // Alerta de estoque baixo — compacto, com botão para ver detalhes
-  var alertEl=ge('cat-alertas');
+  var alertEl=ge('cat-alertas'),nBaixos=prods.filter(produtoAbaixoDoMinimo).length;
   if(alertEl){
     alertEl.innerHTML=baixos.length?'<div class="warn-box" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">'+
-      '<span>📦 <strong>'+baixos.length+' produto(s) com estoque baixo</strong></span>'+
-      '<span style="display:flex;gap:6px"><button class="btn btn-out btn-sm" onclick="abrirEstoqueBaixoModal()">👁 Ver</button> <button class="btn btn-brand btn-sm" onclick="abrirRelatorioCompraPorCategoria()">📋 Relatório por Categoria</button></span>'+
+      '<span>📦 <strong>'+nBaixos+' produto'+(nBaixos===1?'':'s')+' para repor</strong></span>'+
+      '<span style="display:flex;gap:6px"><button class="btn btn-out btn-sm" onclick="abrirEstoqueBaixoModal()">👁 Ver</button> <button class="btn btn-brand btn-sm" onclick="abrirRelatorioCompraPorCategoria()">📋 Lista de compra</button></span>'+
     '</div>':'';
   }
 
@@ -3360,13 +3361,11 @@ function renderCat(){
     var estoqueHtml='<span style="color:rgba(255,255,255,.3)">—</span>';
     if(temVariacoes){
       var totalVar=getEstoqueTotalProduto(p);
-      var minVar=parseFloat(p.estoqueMin)||0;
-      var algumaVarBaixa=p.variacoes.some(function(v){return(parseFloat(v.estoqueQtd)||0)<minVar;});
-      estoqueHtml='<button type="button" onclick="abrirAjusteEstoqueVariacoes(\''+p.id+'\')" style="background:none;border:none;cursor:pointer;text-align:left;padding:0;color:inherit" title="Clique para ajustar o estoque de cada variação"><span style="font-weight:700;color:'+(algumaVarBaixa?'var(--red)':'#F0F0F5')+'">'+totalVar+' '+p.unit+'</span>'+(algumaVarBaixa?' <span title="Uma ou mais variações com estoque baixo">⚠️</span>':'')+' ✏️<br><span style="font-size:9px;color:rgba(255,255,255,.4)">'+p.variacoes.length+' variação'+(p.variacoes.length===1?'':'ões')+'</span></button>';
+      var algumaVarBaixa=produtoAbaixoDoMinimo(p);
+      estoqueHtml='<button type="button" onclick="abrirAjusteEstoque(\''+p.id+'\')" style="background:none;border:none;cursor:pointer;text-align:left;padding:0;color:inherit" title="Clique para ajustar o estoque de cada variação"><span style="font-weight:700;color:'+(algumaVarBaixa?'var(--red)':'#F0F0F5')+'">'+totalVar+' '+p.unit+'</span>'+(algumaVarBaixa?' <span title="Uma ou mais variações com estoque baixo">⚠️</span>':'')+' ✏️<br><span style="font-size:9px;color:rgba(255,255,255,.4)">'+p.variacoes.length+' variação'+(p.variacoes.length===1?'':'ões')+'</span></button>';
     }else if(p.controlaEstoque){
-      var qtd=parseFloat(p.estoqueQtd)||0,min=parseFloat(p.estoqueMin)||0;
-      var baixo=qtd<=min;
-      estoqueHtml='<span style="font-weight:700;color:'+(baixo?'var(--red)':'var(--green)')+'">'+qtd+' '+p.unit+'</span>'+(baixo?' <span title="Estoque baixo">⚠️</span>':'');
+      var qtd=parseFloat(p.estoqueQtd)||0,baixo=produtoAbaixoDoMinimo(p);
+      estoqueHtml='<button type="button" onclick="abrirAjusteEstoque(\''+p.id+'\')" style="background:none;border:none;cursor:pointer;text-align:left;padding:0;color:inherit" title="Clique para acertar a quantidade"><span style="font-weight:700;color:'+(baixo?'var(--red)':'var(--green)')+'">'+qtd+' '+p.unit+'</span>'+(baixo?' <span title="Abaixo do mínimo">⚠️</span>':'')+' ✏️</button>';
     }
     // Lista de variações: badge compacto e clicável em vez do texto completo sempre visível
     // (evita quebrar a altura da linha quando o produto tem muitas variações).
@@ -3568,7 +3567,7 @@ function openProdModal(id){
       setVal('prod-foto-data',prodFotosTemp[0]);
       renderTodasProdFotos();
       ge('prod-controla-estoque').checked=!!p.controlaEstoque;
-      setVal('prod-estoque-qtd',p.estoqueQtd||0);setVal('prod-estoque-min',p.estoqueMin||5);
+      setVal('prod-estoque-qtd',p.estoqueQtd||0);setVal('prod-estoque-min',p.controlaEstoque||p.estoqueMin?(p.estoqueMin||0):5);
       toggleEstoqueFields();
       ge('prod-exibir-catalogo').checked=p.exibirCatalogo!==false;// true por padrão (retrocompatibilidade com produtos antigos sem esse campo)
       // Indicador visual de composição vinculada
@@ -3974,13 +3973,16 @@ async function saveProd(){
   }
 
   var controlaEstoque=ge('prod-controla-estoque').checked;
+  // produto com variações usa o mínimo mesmo sem a caixa marcada: não perder o que já estava
+  var antesEst=editId&&variacoes.length?prods.find(function(x){return x.id===editId;}):null;
+  var minAnterior=antesEst?(parseFloat(antesEst.estoqueMin)||0):0;
   // Desconto por quantidade: só entram as linhas com os dois campos preenchidos
   var atacadoNiveis=[];
   for(var ni=1;ni<=3;ni++){
     var nq=parseFloat(val('prod-atc-qtd-'+ni)),nd=parseFloat(val('prod-atc-desc-'+ni));
     if(!isNaN(nq)&&!isNaN(nd))atacadoNiveis.push({qtd:nq,desconto:nd});
   }
-  var prod={id:prodId,nome:nome,cat:val('prod-cat'),unit:val('prod-unit'),sku:val('prod-sku'),ncm:val('prod-ncm'),cfop:val('prod-cfop'),custo:custo,varejo:varejo,atacado:atacado||varejo,minAtacado:parseInt(val('prod-min'))||10,desc:val('prod-desc'),foto:fotosFinais[0]||'',fotos:fotosFinais,controlaEstoque:controlaEstoque,estoqueQtd:controlaEstoque?(parseFloat(val('prod-estoque-qtd'))||0):0,estoqueMin:controlaEstoque?(parseFloat(val('prod-estoque-min'))||0):0,composicaoCusto:composicaoCusto,exibirCatalogo:ge('prod-exibir-catalogo').checked,variacoes:variacoes,atacadoNiveis:atacadoNiveis};
+  var prod={id:prodId,nome:nome,cat:val('prod-cat'),unit:val('prod-unit'),sku:val('prod-sku'),ncm:val('prod-ncm'),cfop:val('prod-cfop'),custo:custo,varejo:varejo,atacado:atacado||varejo,minAtacado:parseInt(val('prod-min'))||10,desc:val('prod-desc'),foto:fotosFinais[0]||'',fotos:fotosFinais,controlaEstoque:controlaEstoque,estoqueQtd:controlaEstoque?(parseFloat(val('prod-estoque-qtd'))||0):0,estoqueMin:controlaEstoque?(parseFloat(val('prod-estoque-min'))||0):minAnterior,composicaoCusto:composicaoCusto,exibirCatalogo:ge('prod-exibir-catalogo').checked,variacoes:variacoes,atacadoNiveis:atacadoNiveis};
   if(editId){
     var idx=prods.findIndex(function(x){return x.id===editId;});
     if(idx>=0){
@@ -4331,23 +4333,65 @@ function _atualizarSortIndicatorsCli(){
     if(el)el.textContent=_cliSortCol===c?(_cliSortDir>0?' ↑':' ↓'):'';
   });
 }
+// ── Retorno (follow-up) ──
+// A data só vale enquanto há motivo: foi marcada pela pessoa no cadastro (retornoManual)
+// ou o cliente tem orçamento esperando resposta. Quem já respondeu não aparece como atrasado.
+function orcamentoEmAberto(h){return h.status==='Aguardando aprovação'||h.status==='Em revisão';}
+function _soDigitos(t){return String(t||'').replace(/\D/g,'');}
+function clientesComOrcamentoAberto(){
+  var m={};
+  getHist().filter(orcamentoEmAberto).forEach(function(h){
+    if(!h.cliente)return;
+    var n=_normNome(h.cliente.nome),w=_soDigitos(h.cliente.wpp);
+    if(n)m['n'+n]=1;
+    if(w)m['w'+w]=1;
+  });
+  return m;
+}
+function retornoValido(c,abertos){
+  if(!c.followup)return false;
+  if(c.retornoManual)return true;
+  // datas de antes desta regra: as futuras podem ter sido marcadas à mão
+  if(c.retornoManual===undefined&&c.followup>=hoje())return true;
+  var w=_soDigitos(c.wpp);
+  return!!(abertos['n'+_normNome(c.nome)]||(w&&abertos['w'+w]));
+}
+function _idxClienteDoOrcamento(clientes,cli){
+  var n=_normNome(cli&&cli.nome),w=_soDigitos(cli&&cli.wpp);
+  var i=clientes.findIndex(function(c){return n&&_normNome(c.nome)===n;});
+  return i>=0?i:clientes.findIndex(function(c){return w&&_soDigitos(c.wpp)===w;});
+}
+function concluirRetorno(id){
+  var clientes=getClientes(),c=clientes.find(function(x){return x.id===id;});
+  if(!c)return;
+  c.followup='';c.retornoManual=false;c.ultimoContato=hoje();
+  saveClientes(clientes);
+  renderClientes();renderDash();
+}
+// Quem aprovou uma compra passa para "Fechado"
+function marcarClienteFechado(h){
+  var clientes=getClientes(),i=_idxClienteDoOrcamento(clientes,h.cliente);
+  if(i<0||clientes[i].status==='Fechado')return;
+  clientes[i].status='Fechado';
+  saveClientes(clientes);
+}
 function _renderCliKpis(f,todos){
   var bar=ge('cli-kpis-bar');if(!bar)return;
   if(!f.length){bar.innerHTML='';return;}
-  var hoje2=hoje();
-  var vencidos=f.filter(function(c){return c.followup&&c.followup<hoje2;}).length;
+  var hoje2=hoje(),abertos=clientesComOrcamentoAberto();
+  var vencidos=f.filter(function(c){return c.followup<hoje2&&retornoValido(c,abertos);}).length;
   var fechados=f.filter(function(c){return c.status==='Fechado';}).length;
   var pill='display:inline-block;font-size:11px;border-radius:6px;padding:3px 9px;';
   bar.innerHTML=
     '<span style="'+pill+'color:rgba(255,255,255,.55);background:rgba(255,255,255,.06)">👥 '+f.length+' cliente'+(f.length!==1?'s':'')+'</span>'+
     (fechados?'<span style="'+pill+'color:#4ade80;background:rgba(34,197,94,.1)">✅ '+fechados+' fechado'+(fechados!==1?'s':'')+'</span>':'')+
-    (vencidos?'<span style="'+pill+'color:#f87171;background:rgba(239,68,68,.1)">⚠️ '+vencidos+' follow-up vencido'+(vencidos!==1?'s':'')+'</span>':'');
+    (vencidos?'<span style="'+pill+'color:#f87171;background:rgba(239,68,68,.1)">⚠️ '+vencidos+' retorno'+(vencidos!==1?'s':'')+' atrasado'+(vencidos!==1?'s':'')+'</span>':'');
 }
 function renderClientes(){
-  var clientes=getClientes(),q=(val('cli-search')||'').toLowerCase(),fs=val('cli-filter-status'),hoje2=hoje();
+  var clientes=getClientes(),q=(val('cli-search')||'').toLowerCase(),fs=val('cli-filter-status'),hoje2=hoje(),abertos=clientesComOrcamentoAberto();
   var f;
   if(fs==='followup_vencido'){
-    f=clientes.filter(function(c){return c.followup&&c.followup<hoje2;});
+    f=clientes.filter(function(c){return c.followup<hoje2&&retornoValido(c,abertos);});
     if(q)f=f.filter(function(c){return c.nome.toLowerCase().includes(q)||(c.wpp||'').includes(q)||(c.email||'').toLowerCase().includes(q);});
   } else {
     f=clientes.filter(function(c){return(!q||c.nome.toLowerCase().includes(q)||(c.wpp||'').includes(q)||(c.email||'').toLowerCase().includes(q))&&(!fs||c.status===fs);});
@@ -4362,14 +4406,14 @@ function renderClientes(){
   if(empty)empty.style.display='none';
   var sc={'Novo':'background:#e0f2fe;color:#0369a1','Em contato':'background:#fef3c7;color:#92400e','Proposta enviada':'background:#ede9fe;color:#5b21b6','Negociando':'background:var(--brand-bg);color:var(--brand-d)','Fechado':'background:var(--green-bg);color:#166534','Perdido':'background:var(--red-bg);color:#991b1b'};
   tbody.innerHTML=visiveis.map(function(c){
-    var fuVenc=c.followup&&c.followup<hoje2;
-    var fu=c.followup?fmtDt(c.followup):'—',fuS=fuVenc?'color:var(--red);font-weight:700':'';
+    var temRetorno=retornoValido(c,abertos),fuVenc=temRetorno&&c.followup<hoje2;
+    var fu=temRetorno?fmtDt(c.followup):'—',fuS=fuVenc?'color:var(--red);font-weight:700':'';
     return'<tr>'+
       '<td><strong>'+escHtml(c.nome)+'</strong>'+(c.doc?'<br><span style="font-size:10px;color:rgba(255,255,255,.5)">'+escHtml(c.doc)+'</span>':'')+'</td>'+
       '<td style="font-size:12px">'+(c.wpp?'<a href="'+linkWpp(c.wpp)+'" target="_blank" style="color:var(--brand)">'+c.wpp+'</a>':'—')+'</td>'+
       '<td style="font-size:12px">'+(c.email?escHtml(c.email):'—')+'</td>'+
       '<td><span class="badge" style="'+(sc[c.status]||'')+'">'+escHtml(c.status)+'</span></td>'+
-      '<td style="font-size:12px;'+fuS+'">'+fu+(fuVenc?' ⚠️':'')+'</td>'+
+      '<td style="font-size:12px;'+fuS+'">'+fu+(fuVenc?' ⚠️ <button class="btn btn-out btn-sm" onclick="concluirRetorno(\''+c.id+'\')" title="Já falei com este cliente">✓ Feito</button>':'')+'</td>'+
       '<td style="text-align:center;font-weight:700;color:var(--brand)">'+(c.orcamentos?c.orcamentos.length:0)+'</td>'+
       '<td style="white-space:nowrap"><button class="btn btn-out btn-sm" onclick="editCliente(\''+c.id+'\')">✏️</button>'+(c.wpp?' <button class="btn btn-wpp btn-sm" onclick="wppCliente(\''+c.id+'\')">💬</button>':'')+' <button class="btn btn-danger btn-sm" onclick="deleteCliente(\''+c.id+'\')">🗑</button></td>'+
     '</tr>';
@@ -4433,8 +4477,8 @@ function saveCliente(){
   var nome=val('mc-nome');if(!nome){var inp=ge('mc-nome');if(inp){inp.focus();inp.style.borderColor='var(--red)';setTimeout(function(){inp.style.borderColor='';},3000);}var d=ge('cli-modal-alertas');if(d){d.innerHTML='<div class="warn-box" style="margin-top:8px">Informe o nome do cliente.</div>';setTimeout(function(){if(d)d.innerHTML='';},4000);}return;}
   var clientes=getClientes(),editId=val('cli-edit-id');
   var cli={id:editId||'c'+Date.now(),nome:nome,doc:val('mc-doc'),wpp:val('mc-wpp'),email:val('mc-email'),status:val('mc-status'),followup:val('mc-followup'),obs:val('mc-obs'),ultimoContato:hoje(),orcamentos:[]};
-  if(editId){var idx=clientes.findIndex(function(x){return x.id===editId;});if(idx>=0){cli.orcamentos=clientes[idx].orcamentos||[];clientes[idx]=Object.assign({},clientes[idx],cli);}else clientes.push(cli);}
-  else clientes.push(cli);
+  if(editId){var idx=clientes.findIndex(function(x){return x.id===editId;});if(idx>=0){cli.orcamentos=clientes[idx].orcamentos||[];if(cli.followup!==(clientes[idx].followup||''))cli.retornoManual=!!cli.followup;clientes[idx]=Object.assign({},clientes[idx],cli);}else clientes.push(cli);}
+  else{cli.retornoManual=!!cli.followup;clientes.push(cli);}
   saveClientes(clientes);closeClienteModal();renderClientes();
 }
 async function downloadTemplateXlsCli(){
@@ -4607,7 +4651,8 @@ function salvarOrcamento(){
   confirmarNumConsumido(num);
 
   // 6. Automações (só rodam após salvamento confirmado)
-  try{agendarFollowupAuto(estado.num,estado.cliente.nome,estado.cliente.wpp,estado.data);}catch(e){}
+  // só marca retorno para quem ainda precisa responder
+  if(orcamentoEmAberto(estado))try{agendarFollowupAuto(estado.num,estado.cliente.nome,estado.cliente.wpp,estado.data);}catch(e){}
   if(!val('prazo')){
     var prazoAuto=calcularPrazoAutomatico();
     if(prazoAuto){setVal('prazo',prazoAuto);estado.prazo=prazoAuto;hist[idx>=0?idx:0]=estado;saveHist(hist);}
@@ -5053,6 +5098,7 @@ function updateHistStatus(id,status){
     saveHist(hist);
     var cfg=getCfg();
     if(status==='Aprovado'&&statusAnterior!=='Aprovado'){
+      marcarClienteFechado(hist[idx]);
       if(cfg.autoOS){
         // Auto-OS: abre modal diretamente
         setTimeout(function(){if(previewOrcamento(id)!==false)setTimeout(function(){gerarOS();},200);},100);
@@ -5655,15 +5701,22 @@ function resolverProdutoEVariacaoPorDescricao(desc){
   // Tenta separar "Nome — Variação"
   var partes=desc.split(' — ');
   if(partes.length===2){
-    var prod=prods.find(function(p){return p.nome===partes[0];});
-    if(prod&&prod.variacoes){
-      var variacao=prod.variacoes.find(function(v){return formatarVariacao(v)===partes[1];});
-      if(variacao)return{produto:prod,variacao:variacao};
+    // pode haver mais de um cadastro com o mesmo nome (ex.: um por cor): procura a variação em todos
+    var iguais=prods.filter(function(p){return p.nome===partes[0]&&p.variacoes;});
+    for(var i=0;i<iguais.length;i++){
+      var variacao=iguais[i].variacoes.find(function(v){return formatarVariacao(v)===partes[1];});
+      if(variacao)return{produto:iguais[i],variacao:variacao};
     }
   }
   return{produto:null,variacao:null};
 }
 
+// Critério único do aviso de estoque: abaixo do mínimo. Mínimo 0 = produto sem aviso.
+function estoqueAbaixo(qtd,min){return(parseFloat(min)||0)>0&&(parseFloat(qtd)||0)<(parseFloat(min)||0);}
+function produtoAbaixoDoMinimo(p){
+  if(p.variacoes&&p.variacoes.length)return p.variacoes.some(function(v){return estoqueAbaixo(v.estoqueQtd,p.estoqueMin);});
+  return!!p.controlaEstoque&&estoqueAbaixo(p.estoqueQtd,p.estoqueMin);
+}
 function getProdutosEstoqueBaixo(){
   var resultado=[];
   getProdutos().forEach(function(p){
@@ -5671,7 +5724,7 @@ function getProdutosEstoqueBaixo(){
       p.variacoes.forEach(function(v){
         var min=parseFloat(p.estoqueMin)||0;
         var qtdAtual=parseFloat(v.estoqueQtd)||0;
-        if(qtdAtual<min){
+        if(estoqueAbaixo(qtdAtual,min)){
           resultado.push({
             nome:p.nome+' ('+formatarVariacao(v)+')',nomeBase:p.nome,variacaoTxt:formatarVariacao(v),
             estoqueQtd:qtdAtual,estoqueMin:min,unit:p.unit,cat:p.cat||'Sem categoria',
@@ -5682,7 +5735,7 @@ function getProdutosEstoqueBaixo(){
       });
     }else if(p.controlaEstoque){
       var qtd=parseFloat(p.estoqueQtd)||0,min2=parseFloat(p.estoqueMin)||0;
-      if(qtd<min2){
+      if(estoqueAbaixo(qtd,min2)){
         resultado.push({
           nome:p.nome,nomeBase:p.nome,variacaoTxt:'',
           estoqueQtd:qtd,estoqueMin:min2,unit:p.unit,cat:p.cat||'Sem categoria',
@@ -5708,14 +5761,22 @@ function renderEstoqueBaixoLista(){
   var f=q?baixos.filter(function(b){return b.nome.toLowerCase().includes(q)||b.cat.toLowerCase().includes(q);}):baixos;
   var lista=ge('estoque-baixo-lista');
   if(!f.length){lista.innerHTML='<div style="text-align:center;padding:20px;color:rgba(255,255,255,.4);font-size:13px">Nenhum item encontrado.</div>';return;}
-  lista.innerHTML=f.map(function(b){
-    var zerado=b.estoqueQtd<=0;
-    return'<div style="display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.04);border:1px solid '+(zerado?'var(--red-border)':'var(--dark-border2)')+';border-radius:8px;padding:9px 12px">'+
-      '<div><strong style="font-size:13px;color:#F0F0F5">'+escHtml(b.nome)+'</strong><br><span style="font-size:10px;color:rgba(255,255,255,.4)">'+escHtml(b.cat)+'</span></div>'+
-      '<div style="text-align:right">'+
-        '<div style="font-size:14px;font-weight:800;color:'+(zerado?'var(--red)':'var(--yellow)')+'">'+b.estoqueQtd+' '+b.unit+(zerado?' ⚠️':'')+'</div>'+
-        '<div style="font-size:10px;color:rgba(255,255,255,.4)">mínimo: '+b.estoqueMin+'</div>'+
-      '</div>'+
+  // uma linha por produto, com as variações em falta dentro dela; os que têm algo zerado vêm primeiro
+  var grupos=[],porId={};
+  f.forEach(function(b){
+    var g=porId[b.produtoId];
+    if(!g){g=porId[b.produtoId]={id:b.produtoId,nome:b.nomeBase,cat:b.cat,min:b.estoqueMin,itens:[]};grupos.push(g);}
+    g.itens.push(b);
+    if(b.estoqueQtd<=0)g.zerado=true;
+  });
+  grupos.sort(function(a,b){return(b.zerado?1:0)-(a.zerado?1:0)||a.nome.localeCompare(b.nome,'pt-BR');});
+  lista.innerHTML=grupos.map(function(g){
+    return'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,255,255,.04);border:1px solid '+(g.zerado?'var(--red-border)':'var(--dark-border2)')+';border-radius:8px;padding:9px 12px">'+
+      '<div style="min-width:0"><strong style="font-size:13px;color:#F0F0F5">'+escHtml(g.nome)+'</strong><br><span style="font-size:10px;color:rgba(255,255,255,.4)">'+escHtml(g.cat)+' · mínimo '+g.min+'</span>'+
+        '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px">'+g.itens.map(function(b){
+          return'<span class="badge '+(b.estoqueQtd<=0?'br':'by')+'">'+(b.variacaoTxt?escHtml(b.variacaoTxt)+': ':'tem ')+b.estoqueQtd+'</span>';
+        }).join('')+'</div></div>'+
+      '<button class="btn btn-out btn-sm" style="flex-shrink:0" onclick="abrirAjusteEstoque(\''+g.id+'\')">✏️ Acertar</button>'+
     '</div>';
   }).join('');
 }
@@ -7148,7 +7209,9 @@ function saveNota(){
   var produtosParaAjustar=[];// {id, qty, variacaoId}
   itens.forEach(function(it){
     var temVariacaoInformada=it.cor||it.tamanho||it.modelo;
-    var prod=prods.find(function(p){return p.nome.toLowerCase()===it.nome.toLowerCase();});
+    var iguais=prods.filter(function(p){return p.nome.toLowerCase()===it.nome.toLowerCase();});
+    // com nomes repetidos, a entrada vai para o cadastro que já tem essa cor e tamanho
+    var prod=iguais.find(function(p){return temVariacaoInformada&&(p.variacoes||[]).some(function(v){return(v.cor||'')===(it.cor||'')&&(v.tamanho||'')===(it.tamanho||'')&&(v.modelo||'')===(it.modelo||'');});})||iguais[0];
     var custoUnitario=it.qty>0?(it.sub/it.qty):0;
 
     if(!prod){
@@ -7623,7 +7686,7 @@ function salvarVendaRapida(){
       clientes[idxCli].orcamentos=clientes[idxCli].orcamentos||[];
       if(clientes[idxCli].orcamentos.indexOf(venda.num)<0)clientes[idxCli].orcamentos.push(venda.num);
       clientes[idxCli].ultimoContato=hoje();
-      if(!clientes[idxCli].status||clientes[idxCli].status==='Novo')clientes[idxCli].status='Fechado';
+      clientes[idxCli].status='Fechado';
     }else{
       clientes.push({id:'c'+Date.now(),nome:nomeCliente,wpp:'',email:'',doc:'',end:'',status:'Fechado',followup:'',obs:'Cliente de venda rápida — '+canalNome,orcamentos:[venda.num],ultimoContato:hoje()});
     }
@@ -9586,8 +9649,8 @@ function renderDash(){
     if(hm===mesAnterior&&h.status==='Aprovado')totalMesAnt+=total;
     if(hm&&h.status==='Aprovado')mesesAprov[hm]=(mesesAprov[hm]||0)+total;
   });
-  var fuV=clientes.filter(function(c){return c.followup&&c.followup<hoje2;}).length;
-  var fuH=clientes.filter(function(c){return c.followup===hoje2;}).length;
+  var abertos=clientesComOrcamentoAberto();
+  var retornos=clientes.filter(function(c){return c.followup&&c.followup<=hoje2&&retornoValido(c,abertos);});
   var cfg=getCfg();
   var resMes=resultadoAno(mes.substring(0,4))[parseInt(mes.substring(5),10)-1];
 
@@ -9705,8 +9768,8 @@ function renderDash(){
     ge('dash-chart').innerHTML='<svg viewBox="0 0 '+svgW+' '+svgH+'" style="width:100%;overflow:visible">'+bars+'</svg>';
   }
 
-  // ── RETORNOS MARCADOS ── só os de hoje e dos últimos 7 dias; os mais antigos ficam em Clientes
-  var fu=clientes.filter(function(c){return c.followup&&c.followup<=hoje2&&diasDesde(c.followup)<=7;}).sort(function(a,b){return a.followup>b.followup?1:-1;}).slice(0,5);
+  // ── RETORNOS MARCADOS ── os 5 mais antigos ainda sem resposta; a lista toda fica em Clientes
+  var fu=retornos.sort(function(a,b){return a.followup>b.followup?1:-1;}).slice(0,5);
 
   if(fu.length){
     ge('dash-followups').innerHTML=fu.map(function(c){
@@ -9722,6 +9785,7 @@ function renderDash(){
         '</div>'+
         '<div style="display:flex;gap:4px;flex-shrink:0">'+
           (c.wpp?'<button class="btn btn-wpp btn-sm" onclick="window.open(\''+linkWpp(c.wpp)+'\',\'_blank\')" title="WhatsApp">💬</button>':'')+
+          '<button class="btn btn-out btn-sm" onclick="concluirRetorno(\''+c.id+'\')" title="Já falei com este cliente">✓ Feito</button>'+
           '<button class="btn btn-out btn-sm" onclick="editCliente(\''+c.id+'\')" title="Editar">✏️</button>'+
         '</div>'+
       '</div>';
@@ -9755,7 +9819,7 @@ function renderDash(){
     }).join('');
 
   // ── BADGE SIDEBAR ──
-  var tot=fuV+fuH,nb=ge('nb-clientes');
+  var tot=retornos.length,nb=ge('nb-clientes');
   if(nb){var badge=nb.querySelector('.nb-badge');if(tot>0){if(!badge)nb.insertAdjacentHTML('beforeend','<span class="nb-badge">'+tot+'</span>');else badge.textContent=tot;}else if(badge)badge.remove();}
 
   // ── ONBOARDING: estado vazio para novos usuários ──
@@ -11742,7 +11806,7 @@ function agendarFollowupAuto(orcNum,clienteNome,clienteWpp,dataOrc){
   if(idx>=0){
     // só atualiza se não tiver followup futuro já agendado
     if(!clientes[idx].followup||clientes[idx].followup<hoje()){
-      clientes[idx].followup=followupDate;
+      clientes[idx].followup=followupDate;clientes[idx].retornoManual=false;
       saveClientes(clientes);
     }
   }
@@ -11804,6 +11868,9 @@ function enviarAutoFollowupUm(id){
   var log=getAutoLog();
   log.push({tipo:'followup_enviado',orcNum:h.num,cliente:h.cliente.nome,criadoEm:hoje()});
   saveAutoLog(log);
+  // mensagem enviada: o retorno deste cliente está feito
+  var clientes=getClientes(),iCli=_idxClienteDoOrcamento(clientes,h.cliente);
+  if(iCli>=0&&clientes[iCli].followup&&clientes[iCli].followup<=hoje())concluirRetorno(clientes[iCli].id);
   // remover da lista visual
   _autoFollowupPendentes=_autoFollowupPendentes.filter(function(x){return x.id!==id;});
   if(!_autoFollowupPendentes.length)fecharAutoFollowup();
