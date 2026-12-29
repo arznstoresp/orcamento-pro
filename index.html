@@ -153,6 +153,9 @@ table.itens td input,table.itens td select{padding:6px 7px;font-size:12px}
 /* Botões de ação em ícone — tamanho padronizado (quadrado) e emoji maior para leitura fácil */
 .btn-acao{width:38px;height:38px;padding:0;font-size:18px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;line-height:1;vertical-align:middle}
 .btn-acao+.btn-acao{margin-left:5px}
+.mais-acoes{display:none}.mais-acoes.aberto{display:inline}.mais-acoes .btn-acao:first-child{margin-left:5px}
+@media(max-width:768px){.mais-acoes.aberto{display:block;margin-top:6px}.mais-acoes .btn-acao:first-child{margin-left:0}}
+.lista-mais:not(:empty){display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:14px 0 4px;font-size:12px;color:var(--dark-text2)}
 .saved-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--green);background:var(--green-bg);border:1px solid var(--green-border);padding:3px 9px;border-radius:99px;font-weight:600;opacity:0;transition:.3s;margin-left:7px}
 .saved-badge.show{opacity:1}
 .badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600}
@@ -1792,6 +1795,7 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
           Contas a Receber
           <span style="margin-left:auto;display:flex;gap:7px;align-items:center;flex-wrap:wrap">
             <select id="receber-filtro-status" onchange="renderContasReceber()" style="max-width:160px">
+              <option value="aberto">Em aberto</option>
               <option value="">Todos os status</option>
               <option value="pendente">Pendente</option>
               <option value="pago">Pago</option>
@@ -3321,6 +3325,28 @@ function confirmarDeleteProd(){
   ge('modal-del-prod').className='modal-overlay';
   renderCat();
 }
+// Listas longas mostram 50 linhas por vez. ctx = busca/filtros/ordem: quando muda, volta ao começo.
+var LISTA_PASSO=50,_listaVer={};
+function fatiarLista(idBody,arr,ctx,redesenhar){
+  var e=_listaVer[idBody];
+  if(!e||e.ctx!==ctx)e=_listaVer[idBody]={ctx:ctx,n:LISTA_PASSO};
+  var pe=ge(idBody+'-mais');
+  if(!pe){
+    pe=document.createElement('div');pe.id=idBody+'-mais';pe.className='lista-mais';
+    ge(idBody).closest('.items-wrap').insertAdjacentElement('afterend',pe);
+  }
+  var falta=arr.length-e.n;
+  pe.innerHTML=falta>0?'<span>Mostrando '+e.n+' de '+arr.length+'</span><button class="btn btn-out btn-sm">Ver mais '+Math.min(LISTA_PASSO,falta)+'</button>'+(falta>LISTA_PASSO?'<button class="btn btn-out btn-sm">Ver todos</button>':''):'';
+  var bs=pe.querySelectorAll('button');
+  if(bs[0])bs[0].onclick=function(){e.n+=LISTA_PASSO;redesenhar();};
+  if(bs[1])bs[1].onclick=function(){e.n=arr.length;redesenhar();};
+  return arr.slice(0,e.n);
+}
+function toggleMaisAcoes(btn){
+  var abre=btn.nextElementSibling.classList.toggle('aberto');
+  btn.setAttribute('aria-expanded',abre);
+}
+
 function renderCat(){
   var prods=getProdutos(),q=(val('cat-search')||'').toLowerCase();
   var soBaixo=ge('cat-filtro-estoque-baixo')&&ge('cat-filtro-estoque-baixo').checked;
@@ -3354,9 +3380,10 @@ function renderCat(){
     '</div>':'';
   }
 
+  var visiveis=fatiarLista('cat-body',f,[q,catFiltro,soBaixo,_catSortCol,_catSortDir].join('|'),renderCat);
   if(!f.length){tbody.innerHTML='';if(empty)empty.style.display='block';return;}
   if(empty)empty.style.display='none';
-  tbody.innerHTML=f.map(function(p){
+  tbody.innerHTML=visiveis.map(function(p){
     var foto=p.foto?'<img src="'+p.foto+'" class="prod-thumb">':'<div class="prod-thumb-placeholder">📦</div>';
     var mg=calcMargem(p.custo,p.varejo);
     var mgHtml=mg!==null?'<span style="font-weight:600;color:'+(mg>30?'var(--green)':mg>15?'var(--yellow)':'var(--red)')+'">'+fmtPct(mg)+'</span>':'<span style="color:rgba(255,255,255,.5)">—</span>';
@@ -4361,10 +4388,11 @@ function renderClientes(){
   var tbody=ge('cli-body'),empty=ge('cli-empty'),count=ge('cli-count');
   if(count)count.textContent='('+clientes.length+')';
   _renderCliKpis(f,clientes);
+  var visiveis=fatiarLista('cli-body',f,[q,fs,_cliSortCol,_cliSortDir].join('|'),renderClientes);
   if(!f.length){tbody.innerHTML='';if(empty)empty.style.display='block';return;}
   if(empty)empty.style.display='none';
   var sc={'Novo':'background:#e0f2fe;color:#0369a1','Em contato':'background:#fef3c7;color:#92400e','Proposta enviada':'background:#ede9fe;color:#5b21b6','Negociando':'background:var(--brand-bg);color:var(--brand-d)','Fechado':'background:var(--green-bg);color:#166534','Perdido':'background:var(--red-bg);color:#991b1b'};
-  tbody.innerHTML=f.map(function(c){
+  tbody.innerHTML=visiveis.map(function(c){
     var fuVenc=c.followup&&c.followup<hoje2;
     var fu=c.followup?fmtDt(c.followup):'—',fuS=fuVenc?'color:var(--red);font-weight:700':'';
     return'<tr>'+
@@ -4937,10 +4965,11 @@ function renderHistComDados(f,isFilter,filterLabel){
       '<div style="margin-top:8px"><button class="btn btn-out btn-sm" onclick="removerDuplicadosIdenticos()">🗑️ Remover só as cópias idênticas</button></div>';
   }else if(avisoDup){avisoDup.remove();}
 
+  var visiveis=fatiarLista('hist-body',f,[filterLabel,val('hist-search'),val('hist-filter'),_histPeriodo,val('hist-data-ini'),val('hist-data-fim'),_histSortCol,_histSortDir].join('|'),function(){renderHistComDados(f,isFilter,filterLabel);});
   if(!f.length){tbody.innerHTML='';if(empty)empty.style.display='block';return;}
   if(empty)empty.style.display='none';
   var hoje2=hoje();
-  tbody.innerHTML=f.map(function(h){
+  tbody.innerHTML=visiveis.map(function(h){
     var ehDuplicado=h.num&&contagem[h.num]>1;
     var total=calcHistTotal(h);
     var mg=margemVenda(h);
@@ -4952,6 +4981,8 @@ function renderHistComDados(f,isFilter,filterLabel){
     // highlight se vencido e pendente
     var valDate=new Date((h.data||hoje2)+'T12:00');valDate.setDate(valDate.getDate()+(parseInt(h.validade)||3));
     var vencido=(h.status==='Aguardando aprovação'||h.status==='Em revisão')&&valDate<new Date();
+    // Nota fiscal fica à mostra só para o cliente que exige; nos outros, dentro de "mais ações"
+    var btNF='<button class="btn '+((h.cliente&&h.cliente.exigeNF)?'btn-brand':'btn-out')+' btn-acao" onclick="prepararNotaFiscal(\''+h.id+'\')" title="Preparar Nota Fiscal">🧾</button>';
     var rowStyle=ehDuplicado?'background:rgba(251,146,60,.08);':(vencido?'background:rgba(239,68,68,.1);':'');
     return'<tr style="'+rowStyle+'">'+
       '<td style="font-weight:700;color:var(--brand)">'+(ehDuplicado?'<span title="Número duplicado">🔶</span> ':'')+'#'+h.num+(vencido?' <span title="Vencido" style="color:var(--red)">⚠️</span>':'')+(ehDuplicado?' <button class="btn btn-brand btn-sm" style="padding:2px 7px;font-size:10px;margin-left:4px" onclick="renumerarUm(\''+h.id+'\')" title="Dar um número novo a este orçamento">🔢 Renumerar</button>':'')+'</td>'+
@@ -4965,10 +4996,12 @@ function renderHistComDados(f,isFilter,filterLabel){
         '<button class="btn btn-brand btn-acao" onclick="editarOrcamento(\''+h.id+'\')" title="Editar orçamento">✏️</button>'+
         '<button class="btn btn-out btn-acao" onclick="previewOrcamento(\''+h.id+'\')" title="Visualizar / imprimir">👁️</button>'+
         '<button class="btn btn-wpp btn-acao" onclick="abrirFollowup(\''+h.id+'\')" title="Enviar por WhatsApp">💬</button>'+
+        ((h.cliente&&h.cliente.exigeNF)?btNF:'')+
+        '<button class="btn btn-out btn-acao" onclick="toggleMaisAcoes(this)" title="Mais ações" aria-label="Mais ações" aria-expanded="false">⋯</button><span class="mais-acoes">'+
         '<button class="btn btn-out btn-acao" onclick="duplicarOrcamento(\''+h.id+'\')" title="Duplicar orçamento">📑</button>'+
-        '<button class="btn '+((h.cliente&&h.cliente.exigeNF)?'btn-brand':'btn-out')+' btn-acao" onclick="prepararNotaFiscal(\''+h.id+'\')" title="Preparar Nota Fiscal">🧾</button>'+
+        ((h.cliente&&h.cliente.exigeNF)?'':btNF)+
         '<button class="btn btn-out btn-acao" onclick="abrirReciboModal(\''+h.id+'\')" title="Gerar recibo (cliente pagou)">💵</button>'+
-        '<button class="btn btn-danger btn-acao" onclick="deletarOrcamento(\''+h.id+'\')" title="Excluir">🗑️</button>'+
+        '<button class="btn btn-danger btn-acao" onclick="deletarOrcamento(\''+h.id+'\')" title="Excluir">🗑️</button></span>'+
       '</td>'+
     '</tr>';
   }).join('');
@@ -7639,18 +7672,22 @@ function renderVendasRapidas(){
   var f=hist.filter(function(h){
     return!q||(h.cliente.nome||'').toLowerCase().includes(q)||(h.pedidoRef||'').toLowerCase().includes(q)||(h.canalVenda||'').toLowerCase().includes(q);
   });
+  f.sort(function(a,b){return(b.data||'').localeCompare(a.data||'')||tsSavedAt(b.savedAt)-tsSavedAt(a.savedAt);});
   var tbody=ge('vr-lista-body'),empty=ge('vr-lista-empty');
+  var visiveis=fatiarLista('vr-lista-body',f,q,renderVendasRapidas);
   if(!f.length){tbody.innerHTML='';if(empty)empty.style.display='block';return;}
   if(empty)empty.style.display='none';
-  tbody.innerHTML=f.map(function(h){
+  var contasPorVenda={};
+  getContasReceber().forEach(function(c){(contasPorVenda[c.orcId]=contasPorVenda[c.orcId]||[]).push(c);});
+  tbody.innerHTML=visiveis.map(function(h){
     var total=calcHistTotal(h);
-    var contas=getContasReceber().filter(function(c){return c.orcId===h.id;});
+    var contas=contasPorVenda[h.id]||[];
     var statusPgto=contas.length?(contas.every(function(c){return c.status==='pago';})?'pago':'pendente'):'recebido_direto';
     var statusHtml={pago:'<span class="badge bo">✅ Pago</span>',pendente:'<span class="badge bp">⏳ A receber</span>',recebido_direto:'<span class="badge bo">✅ Já recebido</span>'}[statusPgto];
     return'<tr>'+
       '<td style="font-size:12px;white-space:nowrap">'+fmtDt(h.data)+'</td>'+
       '<td style="white-space:nowrap">'+(h.canalVenda||'<span style="color:rgba(255,255,255,.3)">—</span>')+'</td>'+
-      '<td style="white-space:nowrap"><strong>'+(h.cliente.nome||'—')+'</strong>'+(h.pedidoRef?'<br><span style="font-size:10px;color:rgba(255,255,255,.4)">#'+h.pedidoRef+'</span>':'')+'</td>'+
+      '<td style="white-space:nowrap"><strong>'+escHtml(h.cliente.nome||'—')+'</strong>'+(h.pedidoRef?'<br><span style="font-size:10px;color:rgba(255,255,255,.4)">#'+escHtml(h.pedidoRef)+'</span>':'')+'</td>'+
       '<td style="text-align:center">'+(h.items?h.items.length:0)+'</td>'+
       '<td style="font-weight:700;color:var(--brand);white-space:nowrap">'+fmt(total)+'</td>'+
       '<td style="white-space:nowrap">'+statusHtml+'</td>'+
@@ -7733,7 +7770,7 @@ function confirmarPagamentoRecebido(){
   var contas=getContasReceber();
   var idx=contas.findIndex(function(c){return c.id===id;});
   if(idx>=0){
-    contas[idx].status='pago';
+    contas[idx].status='pago';_receberRecemPagas[id]=true;
     contas[idx].dataPgto=val('receber-data-pgto');
     contas[idx].formaPgto=val('receber-forma-pgto');
     contas[idx].obs=val('receber-obs-pgto');
@@ -7750,7 +7787,7 @@ function desmarcarPago(id){
   ge('modal-del-fin').className='modal-overlay open';
 }
 
-var _receberPeriodo='';
+var _receberPeriodo='',_receberRecemPagas={};
 function setReceberPeriodo(p){
   _receberPeriodo=p;
   document.querySelectorAll('.receber-periodo-btn').forEach(function(b){
@@ -8072,14 +8109,24 @@ function renderContasReceber(){
   renderOrcamentosSemConta();
   var contas=getContasReceber();
   var statusFiltro=val('receber-filtro-status'),q=(val('receber-search')||'').toLowerCase();
+  // "Em aberto" é como a tela abre: o que falta receber, mais o que acabou de ser marcado como pago (para dar o recibo).
+  // Quem busca um cliente quer achar também as pagas, então a busca olha tudo.
+  var soAberto=statusFiltro==='aberto'&&!q;
+  if(statusFiltro==='aberto')statusFiltro='';
   var f=contas.filter(function(c){
     var st=getStatusContaReceber(c);
-    var matchStatus=!statusFiltro||st===statusFiltro;
+    var matchStatus=soAberto?st!=='pago'||_receberRecemPagas[c.id]:!statusFiltro||st===statusFiltro;
     var matchQ=!q||c.clienteNome.toLowerCase().includes(q)||c.orcNum.toLowerCase().includes(q);
     return matchStatus&&matchQ;
   });
   f=_aplicarPeriodoReceber(f);
-  f.sort(function(a,b){return a.vencimento<b.vencimento?-1:1;});
+  // Em aberto primeiro, da mais atrasada para a mais distante; depois as pagas, da mais nova para a mais antiga
+  f.sort(function(a,b){
+    var pa=a.status==='pago',pb=b.status==='pago';
+    if(pa!==pb)return pa?1:-1;
+    var o=(a.vencimento||'').localeCompare(b.vencimento||'');
+    return pa?-o:o;
+  });
 
   var totalPendente=0,totalVencido=0,totalPago=0,totalRecebidoMes=0;
   var mesAtual=hoje().substring(0,7);
@@ -8100,12 +8147,14 @@ function renderContasReceber(){
   ge('receber-alertas').innerHTML=vencidos.length?'<div class="alert-box">⚠️ <strong>'+vencidos.length+' parcela(s) vencida(s)</strong> totalizando '+fmt(totalVencido)+'. Considere cobrar os clientes.</div>':'';
 
   var tbody=ge('receber-body'),empty=ge('receber-empty');
+  var visiveis=fatiarLista('receber-body',f,[val('receber-filtro-status'),q,_receberPeriodo,val('receber-data-ini'),val('receber-data-fim')].join('|'),renderContasReceber);
+  empty.textContent=!contas.length?'Nenhuma conta a receber ainda. Aprove um orçamento para gerar automaticamente.':soAberto?'Nada em aberto'+(_receberPeriodo?' neste período':'')+'. Para ver as pagas, escolha "Pago" ou "Todos os status".':'Nenhuma conta encontrada com esse filtro.';
   if(!f.length){tbody.innerHTML='';if(empty)empty.style.display='block';return;}
   if(empty)empty.style.display='none';
 
   var statusBadge={pendente:'<span class="badge bp">⏳ Pendente</span>',vencido:'<span class="badge br">⚠️ Vencido</span>',pago:'<span class="badge bo">✅ Pago</span>'};
 
-  tbody.innerHTML=f.map(function(c){
+  tbody.innerHTML=visiveis.map(function(c){
     var st=getStatusContaReceber(c);
     return'<tr>'+
       '<td style="font-weight:700;color:var(--brand);white-space:nowrap">#'+c.orcNum+'</td>'+
@@ -11679,7 +11728,7 @@ function showView(name){
   if(name==='notas')renderNotas();
   if(name==='fornec')renderFornecedores();
   if(name==='maquinas')renderMaquinarios();
-  if(name==='receber')renderContasReceber();
+  if(name==='receber'){_receberRecemPagas={};renderContasReceber();}
   if(name==='pagar')renderContasPagar();
   if(name==='dre')renderDRE();
   if(name==='usuarios')renderUsuarios();
