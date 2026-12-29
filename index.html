@@ -94,6 +94,9 @@ details.ct-sec[open]>summary::after{transform:rotate(90deg)}
 .pe-faixas{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
 .pe-faixas label,.pe-arte label{font-size:11px;color:var(--dark-text3)}.pe-faixas input,.pe-arte input{margin-top:4px}
 .pe-arte{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px;align-items:end;margin-bottom:8px}
+.pe-faixas select{margin-top:4px}.pe-desc{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-top:8px}.pe-desc label{font-size:11px;color:var(--dark-text3)}.pe-desc input{margin-top:4px}
+.pe-op{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:10px;font-size:12px;color:var(--dark-text2)}
+.pe-comp{margin-top:12px;font-size:12px;color:var(--dark-text3)}.pe-comp>div{display:flex;justify-content:space-between;gap:10px;padding:4px 0}.pe-comp .usada{color:var(--green)}
 .pe-preco{text-align:center;background:rgba(255,107,0,.07);border-radius:10px;padding:14px;margin-bottom:10px}
 .pe-preco small,.pe-preco span{display:block;font-size:12px;color:var(--dark-text2)}.pe-preco b{display:block;font-size:30px;color:var(--brand);line-height:1.3}
 .pe-lin{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--dark-border);font-size:13px}
@@ -10995,44 +10998,54 @@ function setMargem(m){var c=getPersCfg();c.niveis[0].m=Math.min(95,Math.max(0,pa
 function taxasVenda(){try{var t=JSON.parse(localStorage.getItem('arzn-taxas-v1')||'{}')||{},n=function(v){return parseFloat(String(v||'').replace(',','.'))||0;};return Math.min(90,n(t.imposto)+n(t.cartao));}catch(e){return 0;}}
 function precoPorMargem(custo){var t=taxasVenda();return Math.ceil(custo/(1-Math.min(95,getMargem()+t)/100)*100-1e-6)/100;}
 
-// ── Meus valores: o que a pessoa paga em cada personalização. Tudo começa vazio e só ela preenche. ──
-// modo: 'metro' ou 'folha' (cobrado por área, a partir do tamanho da arte) ou 'peca' (tabela por quantidade)
+// ── Meus valores: o que a pessoa paga em cada personalização. Tudo começa vazio e só ela preenche
+// (o repositório é público: valores de custo ficam só em orcpro_pers_valores, nunca no código). ──
+// tipo 'area': opções por metro ou por folha, calculadas pelo tamanho da arte. tipo 'peca': tabela por quantidade.
 var PV_FAIXAS=[1,50,100,300,500,1000];
 var PV_PROCESSOS=[
-  {id:'dtft',nome:'DTF Têxtil',dica:'Para camisetas, ecobags e outros tecidos.',modos:['metro','folha','peca']},
-  {id:'dtfuv',nome:'DTF UV',dica:'Para copos, garrafas, cadernos e outras superfícies rígidas.',modos:['metro','folha','peca']},
-  {id:'coco',nome:'Coconut Ice (terceirizado)',dica:'Uma linha para cada tipo de gravação, com o valor por peça em cada quantidade.',modos:['peca']}
+  {id:'dtft',nome:'DTF Têxtil',tipo:'area',dica:'Para camisetas, ecobags e outros tecidos.'},
+  {id:'dtfuv',nome:'DTF UV',tipo:'area',dica:'Para copos, garrafas, cadernos e outras superfícies rígidas.'},
+  {id:'coco',nome:'Coconut Ice (terceirizado)',tipo:'peca',dica:'Uma linha para cada tipo de gravação, com o valor por peça em cada quantidade.'}
 ];
 function getPersValores(){try{var v=JSON.parse(localStorage.getItem('orcpro_pers_valores')||'null');if(v&&typeof v==='object')return v;}catch(e){}return{};}
 function savePersValores(v){v.atualizadoEm=Date.now();return gravarSeguro('orcpro_pers_valores',JSON.stringify(v),'meus valores de personalização');}
 function pvDef(id){return PV_PROCESSOS.find(function(p){return p.id===id;});}
-function pvLer(id){var v=getPersValores()[id]||{},d=pvDef(id);return Object.assign({linhas:[]},v,{modo:d.modos.indexOf(v.modo)>=0?v.modo:d.modos[0]});}
+function pvLer(id){
+  var v=Object.assign({linhas:[]},getPersValores()[id]);
+  if(pvDef(id).tipo==='area'&&!v.linhas.length)v.linhas=[{id:'l1',nome:'',por:'metro',inteiro:true,faixas:[]}];
+  return v;
+}
 function pvNum(v){return Math.max(0,parseFloat(String(v==null?'':v).replace(',','.'))||0);}
-function pvLinhaOk(l){return PV_FAIXAS.some(function(f){return pvNum((l.precos||{})[f])>0;});}
-function pvPronto(id){
-  var v=pvLer(id);
-  if(v.modo==='peca')return v.linhas.some(pvLinhaOk);
-  return pvNum(v.preco)>0&&pvNum(v.larg)>0&&(v.modo==='metro'||pvNum(v.alt)>0);
+function pvLinhaOk(id,l){
+  if(pvDef(id).tipo==='area')return pvNum(l.preco)>0&&pvNum(l.larg)>0&&(l.por!=='folha'||pvNum(l.alt)>0);
+  return PV_FAIXAS.some(function(f){return pvNum((l.precos||{})[f])>0;});
 }
-function pvSalvar(id,campo,valor){
-  var t=getPersValores(),v=pvLer(id);
-  v[campo]=campo==='modo'?valor:campo==='inteiro'?!!valor:(String(valor).trim()===''?'':pvNum(valor));
-  t[id]=v;savePersValores(t);pvEstado(id);
-  if(campo==='modo')peRenderValores(id);
+function pvLinhasProntas(id){return pvLer(id).linhas.filter(function(l){return pvLinhaOk(id,l);});}
+function pvPronto(id){return pvLinhasProntas(id).length>0;}
+function pvNomeLinha(l){return l.nome||(l.por==='metro'?'Metro':l.por==='folha'?'Folha':'Sem nome');}
+function pvGravar(id,v,redesenha){
+  var t=getPersValores();t[id]=v;savePersValores(t);
+  if(redesenha)peRenderValores(id);else pvEstado(id);
 }
+function _pvVal(v){return String(v).trim()===''?'':pvNum(v);}
+function pvSalvar(id,campo,valor){var v=pvLer(id);v[campo]=_pvVal(valor);pvGravar(id,v);}
 function pvSalvarLinha(id,i,campo,valor){
-  var t=getPersValores(),v=pvLer(id),l=v.linhas[i];if(!l)return;
-  if(campo==='nome')l.nome=valor.trim();else{l.precos=l.precos||{};if(String(valor).trim()==='')delete l.precos[campo];else l.precos[campo]=pvNum(valor);}
-  t[id]=v;savePersValores(t);pvEstado(id);
+  var v=pvLer(id),l=v.linhas[i];if(!l)return;
+  l[campo]=campo==='nome'?valor.trim():campo==='por'||typeof valor==='boolean'?valor:_pvVal(valor);
+  pvGravar(id,v,campo==='por');
 }
+function pvSalvarPreco(id,i,faixa,valor){var v=pvLer(id),l=v.linhas[i];if(!l)return;l.precos=l.precos||{};l.precos[faixa]=_pvVal(valor);pvGravar(id,v);}
+function pvSalvarFaixa(id,i,j,campo,valor){var v=pvLer(id),f=v.linhas[i]&&(v.linhas[i].faixas||[])[j];if(!f)return;f[campo]=_pvVal(valor);pvGravar(id,v);}
+function pvNovaFaixa(id,i){var v=pvLer(id),l=v.linhas[i];l.faixas=(l.faixas||[]).concat({acima:'',preco:''});pvGravar(id,v,true);}
+function pvTirarFaixa(id,i,j){var v=pvLer(id);v.linhas[i].faixas.splice(j,1);pvGravar(id,v,true);}
 function pvNovaLinha(id){
-  var t=getPersValores(),v=pvLer(id);v.linhas.push({id:'l'+Date.now(),nome:'',precos:{}});t[id]=v;savePersValores(t);
-  peRenderValores(id);var n=ge('pv-'+id+'-n'+(v.linhas.length-1));if(n)n.focus();
+  var v=pvLer(id);v.linhas.push(pvDef(id).tipo==='area'?{id:'l'+Date.now(),nome:'',por:'metro',inteiro:true,faixas:[]}:{id:'l'+Date.now(),nome:'',precos:{}});
+  pvGravar(id,v,true);var n=ge('pv-'+id+'-n'+(v.linhas.length-1));if(n)n.focus();
 }
 function pvTirarLinha(id,i,btn){
-  var t=getPersValores(),v=pvLer(id),l=v.linhas[i];
-  if(l&&(l.nome||pvLinhaOk(l))&&!btn._ok){btn._ok=1;btn.textContent='Excluir?';setTimeout(function(){btn._ok=0;btn.textContent='×';},4000);return;}
-  v.linhas.splice(i,1);t[id]=v;savePersValores(t);peRenderValores(id);
+  var v=pvLer(id),l=v.linhas[i];
+  if(l&&(l.nome||pvLinhaOk(id,l))&&!btn._ok){btn._ok=1;btn.textContent='Excluir?';setTimeout(function(){btn._ok=0;btn.textContent='×';},4000);return;}
+  v.linhas.splice(i,1);pvGravar(id,v,true);
 }
 function pvEstado(id){
   var e=ge('pv-'+id+'-estado');if(!e)return;var ok=pvPronto(id);
@@ -11042,24 +11055,26 @@ function peRenderValores(abrir){
   var alvo=ge('pe-val'),abertos={};
   alvo.querySelectorAll('details').forEach(function(d){abertos[d.id]=d.open;});
   var primeira=!alvo.innerHTML;
+  function num(rot,valor,chamada,ph){return'<label>'+rot+'<input type="number" min="0" step="0.01" inputmode="decimal" placeholder="'+(ph||'')+'" value="'+(valor==null?'':valor)+'" onchange="'+chamada+'"></label>';}
   alvo.innerHTML='<div class="info-box">Preencha quanto você paga em cada personalização. Salva sozinho, e a aba Calcular preço usa estes valores.</div>'+
   PV_PROCESSOS.map(function(p){
-    var v=pvLer(p.id),k='pv-'+p.id,ab=p.id===abrir||(primeira?p.id!=='coco'||pvPronto('coco'):abertos[k]);
-    function campo(c,rot,dica,ph){return'<div><label class="lbl" for="'+k+'-'+c+'">'+rot+(dica?' <span class="lbl-hint">'+dica+'</span>':'')+'</label><input id="'+k+'-'+c+'" type="number" min="0" step="0.01" inputmode="decimal" placeholder="'+(ph||'')+'" value="'+(v[c]==null?'':v[c])+'" onchange="pvSalvar(\''+p.id+'\',\''+c+'\',this.value)"></div>';}
+    var v=pvLer(p.id),k='pv-'+p.id,area=p.tipo==='area',ab=p.id===abrir||(primeira?area||pvPronto(p.id):abertos[k]);
+    function campo(c,rot,dica){return'<div><label class="lbl" for="'+k+'-'+c+'">'+rot+(dica?' <span class="lbl-hint">'+dica+'</span>':'')+'</label><input id="'+k+'-'+c+'" type="number" min="0" step="0.01" inputmode="decimal" value="'+(v[c]==null?'':v[c])+'" onchange="pvSalvar(\''+p.id+'\',\''+c+'\',this.value)"></div>';}
     var h='<details class="card pe-dobra" id="'+k+'"'+(ab?' open':'')+'><summary class="card-title">'+escHtml(p.nome)+' <span id="'+k+'-estado"></span></summary><p class="pe-nota">'+p.dica+'</p>';
-    if(p.modos.length>1)h+='<div style="max-width:260px"><label class="lbl" for="'+k+'-modo">Como você paga?</label><select id="'+k+'-modo" onchange="pvSalvar(\''+p.id+'\',\'modo\',this.value)">'+
-      [['metro','Por metro'],['folha','Por folha'],['peca','Por peça']].map(function(m){return'<option value="'+m[0]+'"'+(v.modo===m[0]?' selected':'')+'>'+m[1]+'</option>';}).join('')+'</select></div>';
-    if(v.modo==='metro')h+='<div class="g2 mt">'+campo('preco','Valor do metro (R$)')+campo('larg','Largura útil do rolo (cm)')+'</div><div class="g2 mt">'+campo('espaco','Espaço entre as artes (cm)','se houver')+campo('minimo','Compra mínima (metros)','se houver')+'</div>'+
-      '<label class="lbl pe-check mt"><input type="checkbox"'+(v.inteiro?' checked':'')+' onchange="pvSalvar(\''+p.id+'\',\'inteiro\',this.checked)"> O fornecedor só vende metro inteiro</label>';
-    else if(v.modo==='folha')h+='<div class="g3 mt">'+campo('preco','Valor da folha (R$)')+campo('larg','Largura útil (cm)')+campo('alt','Altura útil (cm)')+'</div><div class="g2 mt">'+campo('espaco','Espaço entre as artes (cm)','se houver')+campo('minimo','Compra mínima (folhas)','se houver')+'</div>';
-    else{
-      h+='<div class="mt pe-linhas">'+v.linhas.map(function(l,i){
-        return'<div class="pe-linha"><div class="pe-linha-topo"><input id="'+k+'-n'+i+'" aria-label="Tipo ou tamanho" placeholder="Tipo ou tamanho" value="'+escHtml(l.nome)+'" onchange="pvSalvarLinha(\''+p.id+'\','+i+',\'nome\',this.value)"><button type="button" class="btn btn-out btn-sm" aria-label="Excluir linha" onclick="pvTirarLinha(\''+p.id+'\','+i+',this)">×</button></div><div class="pe-faixas">'+
-          PV_FAIXAS.map(function(f){var x=(l.precos||{})[f];return'<label>'+(f===1?'1 a 49':f===1000?'1.000 ou mais':'A partir de '+f)+'<input type="number" min="0" step="0.01" inputmode="decimal" placeholder="R$" value="'+(x==null?'':x)+'" onchange="pvSalvarLinha(\''+p.id+'\','+i+',\''+f+'\',this.value)"></label>';}).join('')+'</div></div>';
-      }).join('')+'</div><button type="button" class="btn btn-out btn-sm mt" onclick="pvNovaLinha(\''+p.id+'\')">＋ Adicionar tipo ou tamanho</button>'+
-      '<div class="g2 mt">'+campo('minimo','Pedido mínimo (R$)','se houver')+campo('taxa','Taxa fixa por pedido (R$)','arte ou preparação')+'</div>';
-    }
-    h+='<div class="g2 mt">'+campo('aplicacao','Aplicação por peça (R$)','prensa, tempo; opcional')+campo('frete','Entrega do fornecedor (R$)','por pedido; opcional')+'</div></details>';
+    h+=v.linhas.map(function(l,i){
+      var a="'"+p.id+"',"+i,m=l.por!=='folha',un=m?'m':'folhas';
+      function cl(c){return'pvSalvarLinha('+a+',\''+c+'\',this.value)';}
+      function cx(c,rot){return'<label class="pe-check"><input type="checkbox"'+(l[c]?' checked':'')+' onchange="pvSalvarLinha('+a+',\''+c+'\',this.checked)"> '+rot+'</label>';}
+      var r='<div class="pe-linha"><div class="pe-linha-topo"><input id="'+k+'-n'+i+'" aria-label="Nome" placeholder="'+(area?'Nome da opção (ex.: Normal, Turbo, A4)':'Tipo ou tamanho')+'" value="'+escHtml(l.nome)+'" onchange="'+cl('nome')+'"><button type="button" class="btn btn-out btn-sm" aria-label="Excluir" onclick="pvTirarLinha('+a+',this)">×</button></div><div class="pe-faixas">';
+      if(!area)return r+PV_FAIXAS.map(function(f){return num(f===1?'1 a 49':f===1000?'1.000 ou mais':'A partir de '+f,(l.precos||{})[f],'pvSalvarPreco('+a+','+f+',this.value)','R$');}).join('')+'</div></div>';
+      r+='<label>Como você paga<select onchange="'+cl('por')+'"><option value="metro"'+(m?' selected':'')+'>Por metro</option><option value="folha"'+(m?'':' selected')+'>Por folha</option></select></label>'+
+        num(m?'Valor do metro (R$)':'Valor da folha (R$)',l.preco,cl('preco'))+num(m?'Largura do rolo (cm)':'Largura (cm)',l.larg,cl('larg'))+(m?'':num('Altura (cm)',l.alt,cl('alt')))+'</div>';
+      (l.faixas||[]).forEach(function(f,j){r+='<div class="pe-desc">'+num('Acima de ('+un+')',f.acima,'pvSalvarFaixa('+a+','+j+',\'acima\',this.value)')+num('Passa a custar (R$)',f.preco,'pvSalvarFaixa('+a+','+j+',\'preco\',this.value)')+'<button type="button" class="btn btn-out btn-sm" aria-label="Excluir faixa" onclick="pvTirarFaixa('+a+','+j+')">×</button></div>';});
+      r+='<div class="pe-op">'+(m?cx('inteiro','Só vende metro inteiro'):'')+((l.faixas||[]).length?cx('exata','A quantidade exata já paga o preço menor'):'')+'<button type="button" class="btn btn-out btn-sm" onclick="pvNovaFaixa('+a+')">＋ Preço menor por quantidade</button></div>';
+      return r+'</div>';
+    }).join('')+'<button type="button" class="btn btn-out btn-sm" onclick="pvNovaLinha(\''+p.id+'\')">＋ Adicionar '+(area?'opção':'tipo ou tamanho')+'</button>';
+    h+='<div class="'+(area?'g3':'g4')+' mt">'+(area?campo('espaco','Espaço entre as artes (cm)','se houver'):campo('minimo','Pedido mínimo (R$)','se houver')+campo('taxa','Taxa fixa por pedido (R$)','arte ou preparação'))+
+      campo('frete','Frete do fornecedor (R$)','por pedido')+campo('aplicacao','Aplicação por peça (R$)','opcional')+'</div></details>';
     return h;
   }).join('');
   PV_PROCESSOS.forEach(function(p){pvEstado(p.id);});
@@ -11067,13 +11082,45 @@ function peRenderValores(abrir){
 
 // Quantas artes cabem lado a lado, já contando o espaço entre elas
 function _pvCabem(total,arte,esp){return arte>0?Math.floor((total+esp+1e-9)/(arte+esp)):0;}
-// Custo da personalização no pedido inteiro. artes: [{l,a,n}] em cm, n = vezes por peça. Devolve {tot,un,det,avisos} ou {erro}
+// Preço do metro ou da folha para a quantidade comprada
+function _pvPrecoFaixa(l,n){
+  var p=pvNum(l.preco),lim=-1;
+  (l.faixas||[]).forEach(function(f){var a=pvNum(f.acima),fp=pvNum(f.preco);if(a>0&&fp>0&&(l.exata?n>=a-1e-9:n>a+1e-9)&&a>lim){lim=a;p=fp;}});
+  return p;
+}
+// Quanto comprar de uma opção (metro ou folha) para o pedido. Devolve {op,nome,qtd,preco,tot,det} ou {op,nome,erro}
+function pvCompra(l,q,artes,esp){
+  var L=pvNum(l.larg),A=pvNum(l.alt),folha=l.por==='folha',uso=0,naoCabe=false,nome=pvNomeLinha(l);
+  artes.forEach(function(x){
+    var n=q*x.n;
+    if(folha){
+      var cap=Math.max(_pvCabem(L,x.l,esp)*_pvCabem(A,x.a,esp),_pvCabem(L,x.a,esp)*_pvCabem(A,x.l,esp));
+      if(!cap)naoCabe=true;else uso+=n/cap;
+    }else{
+      // deitada ou em pé: fica a posição que gasta menos metro
+      var m=Math.min.apply(null,[[x.l,x.a],[x.a,x.l]].map(function(d){var c=_pvCabem(L,d[0],esp);return c?Math.ceil(n/c)*(d[1]+esp):Infinity;}));
+      if(m===Infinity)naoCabe=true;else uso+=m/100;
+    }
+  });
+  if(naoCabe)return{op:l.id,nome:nome,erro:'a arte não cabe'};
+  var passo=folha||l.inteiro?1:0.01,qtd=Math.max(passo,Math.ceil(uso/passo-1e-6)*passo),preco=_pvPrecoFaixa(l,qtd),tot=qtd*preco,sobra=false;
+  // às vezes comprar um pouco mais entra na faixa seguinte e sai mais barato
+  (l.faixas||[]).forEach(function(f){
+    var a=pvNum(f.acima);if(!(a>0))return;
+    var n=Math.ceil(a/passo-1e-6)*passo;if(!l.exata&&n<=a+1e-9)n+=passo;
+    if(n>qtd){var pn=_pvPrecoFaixa(l,n);if(n*pn<tot-1e-9){qtd=n;preco=pn;tot=n*pn;sobra=true;}}
+  });
+  var tq=folha?qtd+(qtd===1?' folha':' folhas'):String(+qtd.toFixed(2)).replace('.',',')+' m';
+  return{op:l.id,nome:nome,qtd:qtd,preco:preco,tot:tot,sobra:sobra,det:tq+' × '+fmt(preco)};
+}
+// Custo da personalização no pedido inteiro. artes: [{l,a,n}] em cm, n = vezes por peça.
+// linhaId vazio = a opção mais barata. Devolve {tot,un,det,avisos,opcoes} ou {erro}
 function pvCusto(id,q,artes,linhaId){
-  var v=pvLer(id),av=[],tot=0,det='',esp=pvNum(v.espaco),min=pvNum(v.minimo),L=pvNum(v.larg),A=pvNum(v.alt),preco=pvNum(v.preco);
+  var v=pvLer(id),av=[],tot=0,det='',ops=[],esp=pvNum(v.espaco),usada=null;
   if(!pvPronto(id))return{erro:'Preencha '+pvDef(id).nome+' na aba Meus valores para calcular.'};
-  if(v.modo==='peca'){
-    var l=v.linhas.find(function(x){return x.id===linhaId;});
-    if(!l||!pvLinhaOk(l))return{erro:'Escolha um tipo ou tamanho com valor preenchido.'};
+  if(pvDef(id).tipo==='peca'){
+    var l=v.linhas.find(function(x){return x.id===linhaId;}),min=pvNum(v.minimo);
+    if(!l||!pvLinhaOk(id,l))return{erro:'Escolha um tipo ou tamanho com valor preenchido.'};
     var fx=PV_FAIXAS.filter(function(f){return pvNum((l.precos||{})[f])>0;}),f=fx[0];
     fx.forEach(function(x){if(q>=x)f=x;});
     if(q<f)av.push('Você não preencheu o valor para '+q+' peças. Usei o valor da faixa a partir de '+f+'.');
@@ -11083,27 +11130,17 @@ function pvCusto(id,q,artes,linhaId){
   }else{
     artes=(artes||[]).filter(function(x){return x.l>0&&x.a>0&&x.n>0;});
     if(!artes.length)return{erro:'Informe a largura e a altura da arte.'};
-    var uso=0,naoCabe=false;
-    artes.forEach(function(x){
-      var n=q*x.n;
-      if(v.modo==='metro'){
-        // deitada ou em pé: fica a posição que gasta menos metro
-        var op=[[x.l,x.a],[x.a,x.l]].map(function(d){var c=_pvCabem(L,d[0],esp);return c?Math.ceil(n/c)*(d[1]+esp):Infinity;}),m=Math.min(op[0],op[1]);
-        if(m===Infinity)naoCabe=true;else uso+=m/100;
-      }else{
-        var cap=Math.max(_pvCabem(L,x.l,esp)*_pvCabem(A,x.a,esp),_pvCabem(L,x.a,esp)*_pvCabem(A,x.l,esp));
-        if(!cap)naoCabe=true;else uso+=n/cap;
-      }
-    });
-    if(naoCabe)return{erro:'A arte é maior que '+(v.modo==='metro'?'a largura do rolo':'a folha')+'. Confira as medidas.'};
-    var comp=v.modo==='folha'||v.inteiro?Math.ceil(uso-1e-9):Math.ceil(uso*100-1e-6)/100;
-    if(min>comp){av.push('A compra mínima é de '+String(min).replace('.',',')+(v.modo==='metro'?' m':' folha(s)')+', e este pedido usa menos.');comp=min;}
-    tot=comp*preco;
-    det=(v.modo==='metro'?comp.toFixed(2).replace('.',',')+' m':comp+(comp===1?' folha':' folhas'))+' × '+fmt(preco);
+    ops=pvLinhasProntas(id).map(function(l){return pvCompra(l,q,artes,esp);});
+    var cabem=ops.filter(function(o){return !o.erro;}).sort(function(a,b){return a.tot-b.tot;});
+    if(!cabem.length)return{erro:'A arte não cabe em nenhuma das suas opções. Confira as medidas.'};
+    usada=linhaId?ops.find(function(o){return o.op===linhaId;}):cabem[0];
+    if(!usada||usada.erro)return{erro:'A arte não cabe em '+(usada?usada.nome:'essa opção')+'. Escolha outra opção.'};
+    tot=usada.tot;det=usada.nome+': '+usada.det;
+    if(usada.sobra)av.push('Comprar '+usada.det.split(' × ')[0]+' sai mais barato que a quantidade exata, por causa do preço menor por quantidade.');
   }
+  if(pvNum(v.frete)>0){tot+=pvNum(v.frete);det+=' + frete '+fmt(pvNum(v.frete));}
   if(pvNum(v.aplicacao)>0){tot+=pvNum(v.aplicacao)*q;det+=' + aplicação '+fmt(pvNum(v.aplicacao))+' por peça';}
-  if(pvNum(v.frete)>0){tot+=pvNum(v.frete);det+=' + entrega '+fmt(pvNum(v.frete));}
-  return{tot:tot,un:tot/q,det:det,avisos:av};
+  return{tot:tot,un:tot/q,det:det,avisos:av,opcoes:ops,usada:usada};
 }
 
 // ── Aba Calcular preço ──
@@ -11128,8 +11165,11 @@ function peOpts(){
   if(id==='manual')h='<label class="lbl mt" for="pe-pers-un">Valor cobrado por peça (R$)</label><input id="pe-pers-un" type="number" min="0" step="0.01" inputmode="decimal" oninput="peCalc()"><label class="lbl mt" for="pe-pers-fixo">Taxa fixa do pedido (R$) <span class="lbl-hint">opcional</span></label><input id="pe-pers-fixo" type="number" min="0" step="0.01" inputmode="decimal" oninput="peCalc()">';
   else if(id){
     if(!pvPronto(id))h='<div class="warn-box mt">Você ainda não preencheu os valores de '+escHtml(pvDef(id).nome)+'. <button type="button" class="btn btn-out btn-sm" onclick="peAba(\'val\',\''+id+'\')">Preencher agora</button></div>';
-    else if(pvLer(id).modo==='peca')h='<label class="lbl mt" for="pe-linha">Tipo ou tamanho</label><select id="pe-linha" onchange="peCalc()">'+pvLer(id).linhas.filter(pvLinhaOk).map(function(l){return'<option value="'+l.id+'"'+(l.id===linha?' selected':'')+'>'+escHtml(l.nome||'Sem nome')+'</option>';}).join('')+'</select>';
-    else h='<div id="pe-artes" class="mt">'+(artes.length?artes:[{}]).map(function(x,i){return peArtesHtml(x.l,x.a,x.n,'Arte '+(i+1));}).join('')+'</div><button type="button" class="btn btn-out btn-sm mt" onclick="peMaisArte()">＋ Outra arte (ex.: costas)</button>';
+    else{
+      var area=pvDef(id).tipo==='area',ls=pvLinhasProntas(id);
+      if(!area||ls.length>1)h='<label class="lbl mt" for="pe-linha">'+(area?'Opção':'Tipo ou tamanho')+'</label><select id="pe-linha" onchange="peCalc()">'+(area?'<option value="">A mais barata</option>':'')+ls.map(function(l){return'<option value="'+l.id+'"'+(l.id===linha?' selected':'')+'>'+escHtml(pvNomeLinha(l))+'</option>';}).join('')+'</select>';
+      if(area)h+='<div id="pe-artes" class="mt">'+(artes.length?artes:[{}]).map(function(x,i){return peArtesHtml(x.l,x.a,x.n,'Arte '+(i+1));}).join('')+'</div><button type="button" class="btn btn-out btn-sm mt" onclick="peMaisArte()">＋ Outra arte (ex.: costas)</button>';
+    }
   }
   el.innerHTML=h;peCalc();
 }
@@ -11163,8 +11203,8 @@ function peCalc(){
     res.innerHTML='<div class="card-title">Resultado</div><p class="pe-nota">'+escHtml(r.erro||'Escolha o produto ou digite o custo para ver o preço de venda.')+'</p>';return;
   }
   var cu=cp+r.un+ex,tx=taxasVenda(),man=peNum('pe-manual',0),pu=man>0?man:precoPorMargem(cu),lucro=(pu*(1-tx/100)-cu)*q,mg=(1-cu/pu)*100-tx;
-  var nome=ge('pe-prod').value.trim()||'Produto',l=id&&ge('pe-linha')?ge('pe-linha').selectedOptions[0]:null;
-  _peUlt={pu:pu,cu:cu,q:q,nome:nome,pers:!id?'':id==='manual'||id==='coco'?(l?l.textContent:'personalizado'):pvDef(id).nome+(l?' '+l.textContent:''),margem:mg};
+  var nome=ge('pe-prod').value.trim()||'Produto',l=id==='coco'&&ge('pe-linha')?ge('pe-linha').selectedOptions[0]:null;
+  _peUlt={pu:pu,cu:cu,q:q,nome:nome,pers:!id?'':id==='manual'||id==='coco'?(l?l.textContent:'personalizado'):pvDef(id).nome,margem:mg};
   ge('pe-acoes').style.display='';
   function lin(a,b,s){return'<div class="pe-lin"'+(s?' style="'+s+'"':'')+'><span>'+a+'</span><strong>'+b+'</strong></div>';}
   res.innerHTML='<div class="card-title">Resultado</div>'+
@@ -11174,6 +11214,7 @@ function peCalc(){
     (id?lin('Personalização<small>'+escHtml(r.det)+'</small>',fmt(r.un)+' por peça'):'')+
     (ex?lin('Custos extras',fmt(ex)+' por peça'):'')+
     lin('Custo por peça',fmt(cu))+lin('Custo do pedido',fmt(cu*q))+
+    ((r.opcoes||[]).length>1?'<div class="pe-comp"><small>Comparação das opções, sem o frete</small>'+r.opcoes.map(function(o){var u=r.usada.op===o.op;return'<div'+(u?' class="usada"':'')+'><span>'+escHtml(o.nome)+(u?' (usada)':'')+'</span><span>'+(o.erro||o.det+' = <strong>'+fmt(o.tot)+'</strong>')+'</span></div>';}).join('')+'</div>':'')+
     r.avisos.map(function(a){return'<div class="warn-box mt">'+escHtml(a)+'</div>';}).join('')+
     (lucro<0?'<div class="warn-box mt">Com esse preço você tem prejuízo.</div>':'');
 }
@@ -11198,13 +11239,19 @@ function peAba(a,abrir){
   if(a==='det'){aplicarDtfDosMeusValores();calcularTecidos();}
 }
 // A calculadora de produção própria começa com o DTF Têxtil de Meus valores e o acompanha até alguém digitar outro
-var _dtfAplicado=0;
+var _dtfAplicado=0,_dtfFrete=0;
 function aplicarDtfDosMeusValores(){
-  var atual=pvNum(val('ct-valor-metro'));
-  if(val('ct-tipo-produto')!=='tecidos'||val('ct-edit-id')||(atual>0&&atual!==_dtfAplicado)||!pvPronto('dtft'))return;
-  var v=pvLer('dtft');if(v.modo==='peca')return;
-  _dtfAplicado=pvNum(v.preco);
-  setVal('ct-valor-metro',v.preco);setVal('ct-largura-rolo',v.larg);setVal('ct-altura-metro',v.modo==='folha'?v.alt:100);
+  if(val('ct-tipo-produto')!=='tecidos'){
+    // o campo de frete é o mesmo nos outros tipos: o do DTF não pode ir junto
+    if(_dtfFrete&&pvNum(val('ct-frete'))===_dtfFrete)setVal('ct-frete',0);
+    _dtfFrete=0;return;
+  }
+  var atual=pvNum(val('ct-valor-metro')),v=pvLer('dtft'),l=pvLinhasProntas('dtft')[0],fr=pvNum(val('ct-frete'));
+  if(val('ct-edit-id')||!l)return;
+  if(fr===0||fr===_dtfFrete){_dtfFrete=pvNum(v.frete);setVal('ct-frete',_dtfFrete);}
+  if(atual>0&&atual!==_dtfAplicado)return;
+  _dtfAplicado=pvNum(l.preco);
+  setVal('ct-valor-metro',l.preco);setVal('ct-largura-rolo',l.larg);setVal('ct-altura-metro',l.por==='folha'?l.alt:100);
 }
 // Importação da XBZ: o valor do fornecedor é o CUSTO; o preço de venda sai das margens
 function aplicarCustoXbz(prod,custo){
