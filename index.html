@@ -623,7 +623,7 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
       <!-- Ranking de lucratividade + Clientes para reativar -->
       <div class="dash-2col">
         <div class="dash-panel">
-          <div class="dash-panel-title"><span class="dash-panel-title-icon">💎</span>Produtos mais lucrativos <span style="font-size:10px;color:rgba(255,255,255,.35);font-weight:400;text-transform:none;letter-spacing:0">(por lucro real)</span></div>
+          <div class="dash-panel-title"><span class="dash-panel-title-icon">💎</span>Produtos mais lucrativos <span style="font-size:10px;color:rgba(255,255,255,.35);font-weight:400;text-transform:none;letter-spacing:0">(vendas com custo informado)</span></div>
           <div id="dash-lucrativos"></div>
         </div>
         <div class="dash-panel">
@@ -953,7 +953,7 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
         <div style="display:flex;gap:7px;margin-bottom:11px;flex-wrap:wrap;align-items:center">
           <input id="hist-search" placeholder="🔍 Nº, cliente ou descrição..." style="max-width:240px" oninput="renderHist()">
           <select id="hist-filter" onchange="renderHist()" style="max-width:150px">
-            <option value="">Todos</option><option>Aguardando aprovação</option><option>Aprovado</option><option>Recusado</option><option>Em revisão</option><option>Expirado</option><option value="Vencido">⚠️ Vencido</option>
+            <option value="">Todos</option><option>Aguardando aprovação</option><option>Aprovado</option><option>Recusado</option><option>Em revisão</option><option>Expirado</option><option value="Vencido">⚠️ Vencido</option><option value="Sem custo">Venda sem custo</option>
           </select>
           <button class="btn btn-out btn-sm" onclick="exportarHistXls()">📊 Excel</button>
           <button class="btn btn-out btn-sm" onclick="abrirReciboModal()" title="Recibo sem orçamento">💵 Recibo avulso</button>
@@ -2595,7 +2595,8 @@ function calcTotaisFull(){
   var frete=parseFloat(val('inp-frete'))||0;
   var dv=sub*dp/100;
   var total=sub-dv+frete;
-  var margem=total>0&&custo>0?((total-custo)/total)*100:null;
+  var liq=sub-dv;// o frete é repassado ao cliente: fica fora da margem
+  var margem=liq>0&&custo>0?((liq-custo)/liq)*100:null;
   return{sub:sub,dv:dv,frete:frete,total:total,custo:custo,margem:margem};
 }
 
@@ -4601,7 +4602,7 @@ function _aplicarSortHist(arr){
     var va,vb;
     if(col==='data'){va=a.data||'';vb=b.data||'';}
     else if(col==='total'){va=calcHistTotal(a);vb=calcHistTotal(b);}
-    else if(col==='margem'){va=a.margemCalc==null?-9999:a.margemCalc;vb=b.margemCalc==null?-9999:b.margemCalc;}
+    else if(col==='margem'){va=margemVenda(a);vb=margemVenda(b);if(va===null)va=-9999;if(vb===null)vb=-9999;}
     else{var ma=String(a.num||'').match(/(\d+)$/),mb=String(b.num||'').match(/(\d+)$/);va=ma?parseInt(ma[1]):0;vb=mb?parseInt(mb[1]):0;}
     return va<vb?-dir:va>vb?dir:0;
   });
@@ -4700,7 +4701,7 @@ function renderHist(){
     });
     if(q)f=f.filter(function(h){return h.num.toLowerCase().includes(q)||(h.cliente.nome||'').toLowerCase().includes(q)||(h.desc||'').toLowerCase().includes(q);});
   } else {
-    f=hist.filter(function(h){return(!q||h.num.toLowerCase().includes(q)||(h.cliente.nome||'').toLowerCase().includes(q)||(h.desc||'').toLowerCase().includes(q))&&(!fs||h.status===fs);});
+    f=hist.filter(function(h){return(!q||h.num.toLowerCase().includes(q)||(h.cliente.nome||'').toLowerCase().includes(q)||(h.desc||'').toLowerCase().includes(q))&&(!fs||(fs==='Sem custo'?h.status==='Aprovado'&&sobraVenda(h)===null:h.status===fs));});
   }
   f=_aplicarPeriodoHist(f);
   f=_aplicarSortHist(f);
@@ -4855,7 +4856,7 @@ function renderHistComDados(f,isFilter,filterLabel){
   tbody.innerHTML=f.map(function(h){
     var ehDuplicado=h.num&&contagem[h.num]>1;
     var total=calcHistTotal(h);
-    var mg=h.margemCalc;
+    var mg=margemVenda(h);
     var mgHtml=mg!=null?'<span style="font-size:11px;font-weight:600;color:'+(mg>30?'var(--green)':mg>15?'var(--yellow)':'var(--red)')+'">'+fmtPct(mg)+'</span>':'<span style="color:rgba(255,255,255,.5)">—</span>';
     if(h.status==='Aprovado'&&!(parseFloat(h.custoCalc)>0))mgHtml='<button class="btn btn-out btn-sm" onclick="openCustoVendaModal(\''+h.id+'\')" title="Esta venda está sem custo, por isso o lucro não aparece">Informar custo</button>';
     var selHtml='<select style="font-size:11px;padding:3px 5px;border-radius:5px;max-width:130px" onchange="updateHistStatus(\''+h.id+'\',this.value)">';
@@ -4887,6 +4888,10 @@ function renderHistComDados(f,isFilter,filterLabel){
 }
 // Custo de venda aprovada que ficou sem custo: informa o total sem reabrir o orçamento
 function vendaSemFrete(h){return calcHistTotal(h)-(parseFloat(h.frete)||0);}
+// Conta de lucro única do app: o frete é repassado ao cliente e venda sem custo não tem lucro conhecido (null)
+function sobraVenda(h){var c=parseFloat(h.custoCalc)||0;return c>0?vendaSemFrete(h)-c:null;}
+function margemVenda(h){var s=sobraVenda(h),v=vendaSemFrete(h);return s!==null&&v>0?s/v*100:null;}
+function abrirVendasSemCusto(periodo){showView('hist');setVal('hist-search','');setVal('hist-filter','Sem custo');setHistPeriodo(periodo||'');}
 function openCustoVendaModal(id){
   var h=getHist().find(function(x){return x.id===id;});if(!h)return;
   ge('custo-venda-id').value=id;setVal('custo-venda-valor','');
@@ -4907,7 +4912,7 @@ function salvarCustoVenda(){
   if(!h)return;
   if(!(custo>0)){var el=ge('custo-venda-lucro');el.style.color='var(--yellow)';el.textContent='Informe um valor maior que zero.';return;}
   h.custoCalc=custo;
-  var total=calcHistTotal(h);h.margemCalc=total>0?(total-custo)/total*100:null;
+  h.margemCalc=margemVenda(h);
   // divide entre os itens pelo valor de cada um, para o custo não se perder se o orçamento for editado
   var itens=h.items||[],soma=itens.reduce(function(a,it){return a+calcItemSub(it);},0);
   itens.forEach(function(it){it.custo=soma>0?custo*calcItemSub(it)/soma:custo/itens.length;});
@@ -4953,7 +4958,7 @@ function updateHistStatus(id,status){
     }
     // Gerar Contas a Receber automaticamente ao aprovar
     if(status==='Aprovado'&&statusAnterior!=='Aprovado'&&!hist[idx]._contasGeradas){
-      if(!getContasReceber().some(function(c){return c.orcId===id;}))gerarContasReceber(hist[idx]);
+      if(!getContasReceber().some(function(c){return c.orcId===id;}))gerarContasReceber(hist[idx],hoje());
       hist[idx]._contasGeradas=true;
     }
     saveHist(hist);
@@ -5016,7 +5021,7 @@ async function exportarHistXls(){
   var rows=[['Nº','Cliente','WhatsApp','E-mail','Data','Válido até','Itens','Total','Custo','Margem%','Status','Tabela','Pagamento','Prazo','Vendedor']];
   hist.forEach(function(h){
     var total=calcHistTotal(h);
-    rows.push([h.num,h.cliente.nome||'',h.cliente.wpp||'',h.cliente.email||'',fmtDt(h.data),addDays(h.data,h.validade),(h.items||[]).length,+total.toFixed(2),+(h.custoCalc||0).toFixed(2),+(h.margemCalc||0).toFixed(1),h.status,h.tipoPreco||'varejo',h.pgto||'',h.prazo||'',h.vendedor||'']);
+    rows.push([h.num,h.cliente.nome||'',h.cliente.wpp||'',h.cliente.email||'',fmtDt(h.data),addDays(h.data,h.validade),(h.items||[]).length,+total.toFixed(2),+(h.custoCalc||0).toFixed(2),+(margemVenda(h)||0).toFixed(1),h.status,h.tipoPreco||'varejo',h.pgto||'',h.prazo||'',h.vendedor||'']);
   });
   var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);XLSX.utils.book_append_sheet(wb,ws,'Orçamentos');XLSX.writeFile(wb,'historico_'+hoje()+'.xlsx');
 }
@@ -7104,7 +7109,14 @@ function renderNotas(){
 function getContasReceber(){try{return JSON.parse(localStorage.getItem('orcpro_receber')||'[]');}catch(e){return[];}}
 function saveContasReceber(arr){return gravarSeguro('orcpro_receber',JSON.stringify(arr),'contas a receber');}
 
-function gerarContasReceber(h){
+// Data da entrega a partir do prazo escrito no orçamento ("15 a 20 dias úteis" = 20 dias úteis). Sem prazo em dias, 30 dias.
+function dataPrazoEntrega(iso,prazo){
+  var m=String(prazo||'').match(/(\d+)\s*dias?(\s*[úu]te)?/i),n=m?parseInt(m[1]):30,uteis=!!(m&&m[2]),d=new Date(iso+'T12:00');
+  while(n>0){d.setDate(d.getDate()+1);if(!uteis||(d.getDay()!==0&&d.getDay()!==6))n--;}
+  return d.toISOString().substring(0,10);
+}
+// inicio (opcional): dia da aprovação, de onde contam a entrada e a entrega no pagamento 50% + 50%
+function gerarContasReceber(h,inicio){
   var total=calcHistTotal(h);
   var contas=getContasReceber();
   var dataBase=new Date(h.data+'T12:00');
@@ -7122,6 +7134,15 @@ function gerarContasReceber(h){
         status:'pendente',dataPgto:'',formaPgto:'',obs:''
       });
     }
+  }else if(/^50% entrada/.test(h.pgto||'')){
+    // 50% + 50%: entrada na aprovação e restante na entrega (mesmos nomes de parcela da Venda Rápida)
+    var ini=inicio||h.data,entrada=Math.round(total*50)/100,agora=Date.now();
+    [['Entrada',entrada,ini,'Entrada (50%)'],['Restante',total-entrada,dataPrazoEntrega(ini,h.prazo),'Restante na entrega']].forEach(function(x,i){
+      contas.push({
+        id:'rec'+agora+'_'+(i+1),orcId:h.id,orcNum:h.num,clienteNome:h.cliente.nome||'—',clienteWpp:h.cliente.wpp||'',
+        parcela:x[0],valor:x[1],vencimento:x[2],status:'pendente',dataPgto:'',formaPgto:'',obs:x[3]
+      });
+    });
   }else{
     // À vista ou pagamento único: uma conta só, vencimento na data do orçamento
     // À vista/PIX já é recebido no ato — registra como paga (igual à Venda Rápida)
@@ -8535,6 +8556,9 @@ function aplicarPermissoesUsuario(){
 // ═══════════════════════════════════════════════════
 // DRE — DEMONSTRATIVO DE RESULTADO SIMPLIFICADO
 // ═══════════════════════════════════════════════════
+// Linhas da DRE (tela e Excel): campo de resultadoAno, nome e sinal
+var LINHAS_DRE=[['receita','Receita Bruta',1],['frete','Frete repassado',-1],['semCustoValor','Vendas sem custo informado',-1],['custo','Custo de Produtos',-1],
+  ['fixos','Custos Fixos/Variáveis + DAS',-1],['rh','RH (Salários/Comissões)',-1],['despesa','Despesas Pontuais',-1],['lucro','Lucro Líquido',1]];
 function renderDRE(){
   var anoSel=val('dre-filtro-ano')||new Date().getFullYear().toString();
   var anosDisp=getAnosDisponiveis();
@@ -8544,18 +8568,7 @@ function renderDRE(){
   }
   anoSel=val('dre-filtro-ano')||anosDisp[0]||new Date().getFullYear().toString();
 
-  var hist=getHist().filter(function(h){return h.data&&h.data.substring(0,4)===anoSel&&h.status==='Aprovado';});
-  var despesasAno=expandirDespesasRecorrentes(getDespesas(),anoSel);
-  var rhMensal=getTotalRHMensal();
-
-  var mesesData={};for(var m=0;m<12;m++)mesesData[m]={receita:0,custo:0,despesa:0,custoFixo:0,rh:rhMensal};
-  hist.forEach(function(h){
-    var mIdx=new Date(h.data+'T12:00').getMonth();
-    mesesData[mIdx].receita+=calcHistTotal(h);
-    mesesData[mIdx].custo+=(h.custoCalc||0);
-  });
-  despesasAno.forEach(function(d){var mIdx=new Date(d.data+'T12:00').getMonth();mesesData[mIdx].despesa+=d.valor;});
-  for(var mi=0;mi<12;mi++){mesesData[mi].custoFixo=getCustosDoMes(anoSel,mi).reduce(function(a,c){return a+c.valor;},0);}
+  var mesesData=resultadoAno(anoSel);
 
   // Cabeçalho: linhas + 12 meses + total
   var header='<th style="width:18%">Linha</th>';
@@ -8573,25 +8586,18 @@ function renderDRE(){
   }
 
   var html='';
-  html+=linhaDRE('(+) Receita Bruta',function(m){return mesesData[m].receita;},'var(--brand)',true);
-  html+=linhaDRE('(-) Custo de Produtos',function(m){return -mesesData[m].custo;},'rgba(255,255,255,.55)',false);
-  html+=linhaDRE('(-) Custos Fixos/Variáveis',function(m){return -mesesData[m].custoFixo;},'var(--yellow)',false);
-  html+=linhaDRE('(-) RH (Salários/Comissões)',function(m){return -mesesData[m].rh;},'var(--blue)',false);
-  html+=linhaDRE('(-) Despesas Pontuais',function(m){return -mesesData[m].despesa;},'var(--red)',false);
-  html+=linhaDRE('(=) Lucro Líquido',function(m){return mesesData[m].receita-mesesData[m].custo-mesesData[m].custoFixo-mesesData[m].rh-mesesData[m].despesa;},'var(--green)',true);
+  var estilo={receita:['var(--brand)',true],custo:['rgba(255,255,255,.55)'],fixos:['var(--yellow)'],rh:['var(--blue)'],despesa:['var(--red)'],lucro:['var(--green)',true]};
+  LINHAS_DRE.forEach(function(l){
+    var e=estilo[l[0]]||['rgba(255,255,255,.55)'];
+    html+=linhaDRE((l[2]>0?(l[0]==='lucro'?'(=) ':'(+) '):'(-) ')+l[1],function(m){return l[2]*mesesData[m][l[0]];},e[0],e[1]);
+  });
   ge('dre-body').innerHTML=html;
 }
 
 async function exportarDREExcel(){
   if(!await carregarXLSX())return;
   var anoSel=val('dre-filtro-ano')||new Date().getFullYear().toString();
-  var hist=getHist().filter(function(h){return h.data&&h.data.substring(0,4)===anoSel&&h.status==='Aprovado';});
-  var despesasAno=expandirDespesasRecorrentes(getDespesas(),anoSel);
-  var rhMensal=getTotalRHMensal();
-  var mesesData={};for(var m=0;m<12;m++)mesesData[m]={receita:0,custo:0,despesa:0,custoFixo:0,rh:rhMensal};
-  hist.forEach(function(h){var mIdx=new Date(h.data+'T12:00').getMonth();mesesData[mIdx].receita+=calcHistTotal(h);mesesData[mIdx].custo+=(h.custoCalc||0);});
-  despesasAno.forEach(function(d){var mIdx=new Date(d.data+'T12:00').getMonth();mesesData[mIdx].despesa+=d.valor;});
-  for(var mi=0;mi<12;mi++){mesesData[mi].custoFixo=getCustosDoMes(anoSel,mi).reduce(function(a,c){return a+c.valor;},0);}
+  var mesesData=resultadoAno(anoSel);
 
   var rows=[['Linha'].concat(MESES_NOMES_CURTO).concat(['Total'])];
   function addLinha(label,getValor){
@@ -8599,12 +8605,7 @@ async function exportarDREExcel(){
     for(var m=0;m<12;m++){var v=getValor(m);vals.push(+v.toFixed(2));total+=v;}
     rows.push([label].concat(vals).concat([+total.toFixed(2)]));
   }
-  addLinha('Receita Bruta',function(m){return mesesData[m].receita;});
-  addLinha('Custo de Produtos',function(m){return -mesesData[m].custo;});
-  addLinha('Custos Fixos/Variáveis',function(m){return -mesesData[m].custoFixo;});
-  addLinha('RH',function(m){return -mesesData[m].rh;});
-  addLinha('Despesas Pontuais',function(m){return -mesesData[m].despesa;});
-  addLinha('Lucro Líquido',function(m){return mesesData[m].receita-mesesData[m].custo-mesesData[m].custoFixo-mesesData[m].rh-mesesData[m].despesa;});
+  LINHAS_DRE.forEach(function(l){addLinha(l[1],function(m){return l[2]*mesesData[m][l[0]];});});
 
   var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);
   XLSX.utils.book_append_sheet(wb,ws,'DRE '+anoSel);
@@ -8874,11 +8875,6 @@ function getCustosDoMes(ano,mesIdx){
     return{id:c.id,desc:c.desc,tipo:c.tipo,valor:valoresCustoNoAno(c,ano)[mesIdx],vencimento:venc,pago:pago,mesIdx:mesIdx,ano:ano};
   });
 }
-function getTotalCustosAno(ano){
-  var total=0;
-  for(var m=0;m<12;m++){getCustosDoMes(ano,m).forEach(function(c){total+=c.valor;});}
-  return total;
-}
 function marcarCustoMesPago(id,ano,mesIdx,pago){
   var custos=getCustos();
   var c=custos.find(function(x){return x.id===id;});
@@ -8979,9 +8975,7 @@ function calcularBreakEven(ano,mesIdx,ticketMedio){
   var custosFixosVar=custosMes.reduce(function(a,c){return a+c.valor;},0)+das;
   var rh=getTotalRHMensal();
   var custosTotaisFixos=custosFixosVar+rh;
-  // Break-even simplificado: quanto preciso faturar para cobrir custos fixos + RH
-  // (assumindo que o custo variável do produto já está embutido na margem de cada orçamento)
-  return{das:das,custosFixosVar:custosFixosVar,rh:rh,totalFixo:custosTotaisFixos,faturamentoNecessario:custosTotaisFixos};
+  return{das:das,custosFixosVar:custosFixosVar,rh:rh,totalFixo:custosTotaisFixos};
 }
 
 function renderBreakEvenEProlabore(anoSel,mesesData,mesAtualIdx){
@@ -8992,8 +8986,8 @@ function renderBreakEvenEProlabore(anoSel,mesesData,mesAtualIdx){
   ge('mei-be-mes-label').textContent=MESES_NOMES_CURTO[mesRef]+'/'+anoSel;
 
   var be=calcularBreakEven(anoSel,mesRef);
-  var receitaMesRef=mesesData[mesRef]?mesesData[mesRef].receita:0;
-  var faltaParaBE=be.faturamentoNecessario-receitaMesRef;
+  var sobraMesRef=mesesData[mesRef]?mesesData[mesRef].sobra:0;// o que paga as contas é a sobra das vendas, não o faturamento
+  var faltaParaBE=be.totalFixo-sobraMesRef;
   var statusBE=faltaParaBE<=0?'positivo':'negativo';
 
   ge('mei-breakeven').innerHTML=
@@ -9004,13 +8998,13 @@ function renderBreakEvenEProlabore(anoSel,mesesData,mesAtualIdx){
     '</div>'+
     '<div style="background:rgba(255,255,255,.04);border:1px solid '+(statusBE==='positivo'?'var(--green-border)':'var(--red-border)')+';border-radius:10px;padding:14px 16px">'+
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'+
-        '<span style="font-size:13px;color:rgba(255,255,255,.7)">Receita aprovada em '+MESES_NOMES_CURTO[mesRef]+'</span>'+
-        '<span style="font-size:16px;font-weight:800;color:'+(statusBE==='positivo'?'var(--green)':'var(--red)')+'">'+fmt(receitaMesRef)+'</span>'+
+        '<span style="font-size:13px;color:rgba(255,255,255,.7)">Sobra das vendas, sem frete e custo dos produtos, em '+MESES_NOMES_CURTO[mesRef]+'</span>'+
+        '<span style="font-size:16px;font-weight:800;color:'+(statusBE==='positivo'?'var(--green)':'var(--red)')+'">'+fmt(sobraMesRef)+'</span>'+
       '</div>'+
       (statusBE==='positivo'?
         '<div style="font-size:13px;color:var(--green);font-weight:600">✅ Você já cobriu seus custos fixos e RH deste mês! Excedente: '+fmt(-faltaParaBE)+'</div>'
       :
-        '<div style="font-size:13px;color:var(--red);font-weight:600">⚠️ Faltam '+fmt(faltaParaBE)+' em faturamento para cobrir seus custos fixos e RH deste mês.</div>'
+        '<div style="font-size:13px;color:var(--red);font-weight:600">⚠️ Faltam '+fmt(faltaParaBE)+' de sobra das vendas para cobrir seus custos fixos e RH deste mês.</div>'
       )+
     '</div>';
 
@@ -9041,21 +9035,50 @@ function renderBreakEvenEProlabore(anoSel,mesesData,mesAtualIdx){
       '<button class="btn btn-out btn-sm" onclick="showView(\'config\')">⚙️ Ajustar %</button>'+
     '</div>'+
     (r.lucro<=0?'<div style="font-size:11px;color:var(--red);margin-top:8px">⚠️ Lucro negativo ou zerado neste mês — sem margem para retirada de pró-labore sem afetar o caixa do negócio.</div>':'')+
-    (r.semCusto?'<div style="font-size:12px;color:var(--yellow);margin-top:8px;line-height:1.5">⚠️ '+(r.semCusto===1?'1 venda aprovada de '+nomeMes(r)+' está sem custo':r.semCusto+' vendas aprovadas de '+nomeMes(r)+' estão sem custo')+', então a retirada aparece maior do que deveria. Clique em Informar custo, no Histórico.</div>':'')+
+    (r.semCusto?'<div style="font-size:12px;color:var(--yellow);margin-top:8px;line-height:1.5">⚠️ '+(r.semCusto===1?'1 venda aprovada de '+nomeMes(r)+' está sem custo':r.semCusto+' vendas aprovadas de '+nomeMes(r)+' estão sem custo')+', fora desta conta. O lucro e a retirada mudam quando você informar o custo, no Histórico.</div>':'')+
     (parcial?'<div style="font-size:12px;color:rgba(255,255,255,.55);margin-top:8px">'+nomeMes(parcial)+' até agora: lucro de '+fmt(parcial.lucro)+(parcial.retirada>0?', retirada de '+fmt(parcial.retirada)+' se o mês fechasse hoje':'')+'.</div>':'');
 }
-// Lucro que pode virar retirada num mês: vendas aprovadas sem frete (repassado ao cliente),
-// menos custo das vendas, custos fixos, folha, DAS e despesas.
-function calcularRetirada(ano,mesIdx,pct){
-  var chave=ano+'-'+String(mesIdx+1).padStart(2,'0'),lucro=0,semCusto=0;
+// Resultado de cada mês do ano: é a mesma conta no Dashboard, MEI, DRE e retirada.
+// lucro = vendas aprovadas com custo informado, sem frete - custo delas - custos fixos e DAS - folha - despesas.
+// Vendas sem custo ficam à parte (semCusto, semCustoValor). Custos que se repetem todo mês só contam
+// do primeiro mês com movimento até o mês atual.
+function resultadoAno(ano){
+  ano=String(ano);
+  var meses=[],atual=hoje().substring(0,7),inicio=atual,das=parseFloat(getCfg().dasMensal)||0,rh=getTotalRHMensal();
+  for(var m=0;m<12;m++)meses.push({receita:0,frete:0,semCusto:0,semCustoValor:0,custo:0,sobra:0,fixos:0,rh:0,despesa:0,lucro:0});
   getHist().forEach(function(h){
-    if(h.status!=='Aprovado'||!h.data||h.data.substring(0,7)!==chave)return;
-    var custo=parseFloat(h.custoCalc)||0;
-    lucro+=calcHistTotal(h)-(parseFloat(h.frete)||0)-custo;if(!custo)semCusto++;
+    if(h.status!=='Aprovado'||!h.data)return;
+    if(h.data.substring(0,7)<inicio)inicio=h.data.substring(0,7);
+    if(h.data.substring(0,4)!==ano)return;
+    var r=meses[parseInt(h.data.substring(5,7),10)-1],s=sobraVenda(h);if(!r)return;
+    r.receita+=calcHistTotal(h);r.frete+=parseFloat(h.frete)||0;
+    if(s===null){r.semCusto++;r.semCustoValor+=vendaSemFrete(h);}
+    else{r.custo+=parseFloat(h.custoCalc);r.sobra+=s;}
   });
-  expandirDespesasRecorrentes(getDespesas(),ano).forEach(function(d){if(d.data&&d.data.substring(0,7)===chave)lucro-=parseFloat(d.valor)||0;});
-  lucro-=calcularBreakEven(ano,mesIdx).totalFixo;
-  return{ano:ano,mes:mesIdx,lucro:lucro,semCusto:semCusto,retirada:lucro>0?lucro*pct/100:0};
+  getDespesas().forEach(function(d){if(d.data&&d.data.substring(0,7)<inicio)inicio=d.data.substring(0,7);});
+  var despesas=expandirDespesasRecorrentes(getDespesas(),ano);
+  meses.forEach(function(r,i){
+    var chave=ano+'-'+String(i+1).padStart(2,'0'),ativo=chave>=inicio&&chave<=atual;
+    var custos=getCustosDoMes(ano,i).filter(function(c){return ativo||(c.tipo!=='fixo'&&chave<=atual);});
+    var nomes={};custos.forEach(function(c){nomes[normalizarTextoCusto(c.desc)]=1;});
+    var desp=despesas.filter(function(d){
+      return d.data&&d.data.substring(0,7)===chave&&!(d.recorrente==='mensal'&&(chave>atual||nomes[normalizarTextoCusto(d.desc)]));// mesmo custo lançado em duas telas conta uma vez só
+    });
+    r.fixos=custos.reduce(function(a,c){return a+(parseFloat(c.valor)||0);},0)+(ativo&&das?dasForaDosCustos(custos.concat(desp)):0);
+    r.rh=ativo?rh:0;
+    r.despesa=desp.reduce(function(a,d){return a+(parseFloat(d.valor)||0);},0);
+    r.lucro=r.sobra-r.fixos-r.rh-r.despesa;
+  });
+  return meses;
+}
+function somarMeses(meses,campo){return meses.reduce(function(a,r){return a+r[campo];},0);}
+function avisoSemCusto(n,valor,quando,periodo){
+  if(!n)return'';
+  return'<div class="warn-box"><strong>'+n+(n===1?' venda':' vendas')+' '+quando+' sem custo</strong> ('+fmt(valor)+'). '+(n===1?'Ela ficou':'Elas ficaram')+' fora do lucro até você informar o custo. <button class="btn btn-yellow btn-sm" onclick="abrirVendasSemCusto(\''+periodo+'\')" style="margin-left:8px">Informar custos</button></div>';
+}
+function calcularRetirada(ano,mesIdx,pct){
+  var r=resultadoAno(ano)[mesIdx];
+  return{ano:ano,mes:mesIdx,lucro:r.lucro,semCusto:r.semCusto,retirada:r.lucro>0?r.lucro*pct/100:0};
 }
 
 function renderMEI(){
@@ -9074,35 +9097,16 @@ function renderMEI(){
   var despesasAno=expandirDespesasRecorrentes(despesasBrutas,anoSel);
 
   // Receita bruta = todos os orçamentos Aprovados do ano (é isso que entra na declaração DASN-SIMEI)
-  var receitaBruta=0,custoProdutos=0,totalDespesas=0,countAprovados=0;
-  var mesesData={};// {mes: {receita, custo, despesa}}
-  for(var m=0;m<12;m++)mesesData[m]={receita:0,custo:0,despesa:0};
-
-  hist.forEach(function(h){
-    if(h.status==='Aprovado'){
-      var total=calcHistTotal(h);
-      var custo=h.custoCalc||0;
-      receitaBruta+=total;custoProdutos+=custo;countAprovados++;
-      var mIdx=new Date(h.data+'T12:00').getMonth();
-      mesesData[mIdx].receita+=total;mesesData[mIdx].custo+=custo;
-    }
-  });
-  despesasAno.forEach(function(d){
-    totalDespesas+=d.valor;
-    var mIdx=new Date(d.data+'T12:00').getMonth();
-    mesesData[mIdx].despesa+=d.valor;
-  });
-
-  var totalCustosFixosAno=getTotalCustosAno(anoSel);
-  var totalRHAno=getTotalRHMensal()*12;
-  var lucroReal=receitaBruta-custoProdutos-totalDespesas-totalCustosFixosAno-totalRHAno;
+  var mesesData=resultadoAno(anoSel);
+  var receitaBruta=somarMeses(mesesData,'receita'),custoProdutos=somarMeses(mesesData,'custo'),lucroReal=somarMeses(mesesData,'lucro');
+  var countAprovados=hist.filter(function(h){return h.status==='Aprovado';}).length;
   var pctLimite=(receitaBruta/LIMITE_MEI_ANUAL)*100;
 
   // ── KPIs ──
   ge('mei-kpis').innerHTML=
     meiCard('Receita Bruta '+anoSel,'orange','💰',fmt(receitaBruta),countAprovados+' orçamento'+(countAprovados===1?'':'s')+' aprovado'+(countAprovados===1?'':'s'))+
-    meiCard('Custo de Produtos','blue','📦',fmt(custoProdutos),'Baseado no catálogo')+
-    meiCard('Custos Fixos + RH (ano)','yellow','🏠',fmt(totalCustosFixosAno+totalRHAno),'Estrutura + folha')+
+    meiCard('Custo de Produtos','blue','📦',fmt(custoProdutos),'Das vendas com custo informado')+
+    meiCard('Custos do ano','yellow','🏠',fmt(somarMeses(mesesData,'fixos')+somarMeses(mesesData,'rh')+somarMeses(mesesData,'despesa')),'Fixos, DAS, folha e despesas')+
     meiCard('Lucro Real','green','📈',fmt(lucroReal),lucroReal>=0?'Resultado positivo':'Atenção: resultado negativo');
 
   // ── Alerta de limite MEI ──
@@ -9116,6 +9120,8 @@ function renderMEI(){
   } else {
     alertasEl.innerHTML='';
   }
+
+  alertasEl.innerHTML+=avisoSemCusto(somarMeses(mesesData,'semCusto'),somarMeses(mesesData,'semCustoValor'),'de '+anoSel,'');
 
   // ── Barra de limite MEI ──
   var corBarra=pctLimite>=100?'var(--red)':pctLimite>=80?'var(--yellow)':'var(--brand)';
@@ -9220,10 +9226,8 @@ function renderMEI(){
   var mesesBody=ge('mei-meses-body');
   mesesBody.innerHTML=mesesNomes.map(function(nome,i){
     var md=mesesData[i];
-    var custosFixosMes=getCustosDoMes(anoSel,i).reduce(function(a,c){return a+c.valor;},0);
-    var rhMes=getTotalRHMensal();
-    var lucroMes=md.receita-md.custo-custosFixosMes-rhMes-md.despesa;
-    var margemMes=md.receita>0?(lucroMes/md.receita)*100:null;
+    var custosFixosMes=md.fixos,rhMes=md.rh,lucroMes=md.lucro;
+    var vendasComCusto=md.sobra+md.custo,margemMes=vendasComCusto>0?(lucroMes/vendasComCusto)*100:null;
     var corMargem=margemMes===null?'rgba(255,255,255,.4)':margemMes>30?'var(--green)':margemMes>10?'var(--yellow)':'var(--red)';
     var temDados=md.receita>0||md.custo>0||md.despesa>0||custosFixosMes>0;
     return'<tr style="'+(temDados?'':'opacity:.4')+'">'+
@@ -9337,8 +9341,7 @@ async function exportarMEIExcel(){
 
   // Aba 3: Resumo para declaração
   var receitaBrutaTotal=hist.reduce(function(a,h){return a+calcHistTotal(h);},0);
-  var custoTotal=hist.reduce(function(a,h){return a+(h.custoCalc||0);},0);
-  var despesaTotal=expandirDespesasRecorrentes(getDespesas(),anoSel).reduce(function(a,d){return a+d.valor;},0);
+  var res=resultadoAno(anoSel);
   var rowsResumo=[
     ['RESUMO PARA DECLARAÇÃO MEI — DASN-SIMEI',''],
     ['Ano-calendário',anoSel],
@@ -9347,9 +9350,11 @@ async function exportarMEIExcel(){
     ['Limite anual do MEI','81.000,00'],
     ['% do limite utilizado',((receitaBrutaTotal/81000)*100).toFixed(1)+'%'],
     ['',''],
-    ['Custo de produtos (informativo, não declarar)',+custoTotal.toFixed(2)],
-    ['Despesas do negócio (informativo, não declarar)',+despesaTotal.toFixed(2)],
-    ['Lucro real estimado',+(receitaBrutaTotal-custoTotal-despesaTotal).toFixed(2)]
+    ['Custo de produtos (informativo, não declarar)',+somarMeses(res,'custo').toFixed(2)],
+    ['Frete repassado ao cliente',+somarMeses(res,'frete').toFixed(2)],
+    ['Vendas sem custo informado (fora do lucro)',+somarMeses(res,'semCustoValor').toFixed(2)],
+    ['Custos fixos, DAS, folha e despesas (informativo, não declarar)',+(somarMeses(res,'fixos')+somarMeses(res,'rh')+somarMeses(res,'despesa')).toFixed(2)],
+    ['Lucro real estimado',+somarMeses(res,'lucro').toFixed(2)]
   ];
   var wsRes=XLSX.utils.aoa_to_sheet(rowsResumo);
   wsRes['!cols']=[{wch:42},{wch:18}];
@@ -9397,19 +9402,18 @@ function _renderSaudacaoDash(){
 function renderDash(){
   _renderSaudacaoDash();
   var hist=getHist(),clientes=getClientes(),hoje2=hoje(),mes=hoje2.substring(0,7);
-  var totalMes=0,totalMesAprovado=0,totalPend=0,totalAprov=0,countMes=0,countAprov=0,countPerd=0,countExp=0;
-  var lucroMes=0;
+  var totalMesAprovado=0,totalPend=0,totalAprov=0,countMesAprov=0,countAprov=0,countPerd=0,countExp=0;
   var meses={},mesesAprov={},prods={};
   // mês anterior para comparação
-  var d=new Date();d.setMonth(d.getMonth()-1);
+  var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);// dia 1: no dia 31 o mês anterior pulava
   var mesAnterior=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
   var totalMesAnt=0;
 
   hist.forEach(function(h){
     var total=calcHistTotal(h);
     var hm=(h.data||'').substring(0,7);
-    if(hm===mes){totalMes+=total;countMes++;if(h.status==='Aprovado'){totalMesAprovado+=total;(h.items||[]).forEach(function(it){var qty=parseFloat(it.qty)||0;var price=parseFloat(it.price)||0;var custo=parseFloat(it.custo)||0;lucroMes+=(qty*price)-custo;});}}
-    if(hm===mesAnterior)totalMesAnt+=total;
+    if(hm===mes&&h.status==='Aprovado'){totalMesAprovado+=total;countMesAprov++;}
+    if(hm===mesAnterior&&h.status==='Aprovado')totalMesAnt+=total;
     if(h.status==='Aguardando aprovação'||h.status==='Em revisão')totalPend+=total;
     if(h.status==='Aprovado'){totalAprov+=total;countAprov++;}
     if(h.status==='Recusado')countPerd++;
@@ -9423,19 +9427,19 @@ function renderDash(){
   var fuH=clientes.filter(function(c){return c.followup===hoje2;}).length;
   var cfg=getCfg();
   var ticket=countAprov>0?totalAprov/countAprov:0;
-  var taxa=hist.length>0?(countAprov/hist.length)*100:0;
+  var resMes=resultadoAno(mes.substring(0,4))[parseInt(mes.substring(5),10)-1];
 
   // Variação mês vs mês anterior
-  var varMes=totalMesAnt>0?((totalMes-totalMesAnt)/totalMesAnt)*100:null;
+  var varMes=totalMesAnt>0?((totalMesAprovado-totalMesAnt)/totalMesAnt)*100:null;
 
   // ── KPI CARDS ──
   var countPend=hist.filter(function(h){return h.status==='Aguardando aprovação'||h.status==='Em revisão';}).length;
   ge('dash-kpis').innerHTML=
-    dkv('Faturado no mês','orange','💰',fmt(totalMesAprovado),countMes+' orçamento'+(countMes===1?'':'s'),varMes)+
+    dkv('Faturado no mês','orange','💰',fmt(totalMesAprovado),countMesAprov+' venda'+(countMesAprov===1?'':'s'),varMes)+
     dkv('Aguardando','yellow','⏳',fmt(totalPend),countPend+' orçamento'+(countPend===1?'':'s'),null)+
-    dkv('Total aprovado','green','✅',fmt(totalAprov),countAprov+' — Taxa '+fmtPct(taxa),null)+
-    dkv('Lucro do mês','purple','📊',fmt(lucroMes),'Receita − custo (aprovados)',null)+
-    dkv('Ticket médio','blue','📈',fmt(ticket),'Por orçamento aprovado',null);
+    dkv('Total aprovado','green','✅',fmt(totalAprov),countAprov+' venda'+(countAprov===1?'':'s'),null)+
+    dkv('Lucro do mês','purple','📊',fmt(resMes.lucro),'Sobra das vendas '+fmt(resMes.sobra)+' − contas do mês '+fmt(resMes.fixos+resMes.rh+resMes.despesa),null)+
+    dkv('Ticket médio','blue','📈',fmt(ticket),'Por venda aprovada',null);
 
   function dkv(l,cls,ico,v,sub,vari){
     var variHtml='';
@@ -9484,6 +9488,7 @@ function renderDash(){
   var alertHtml='';
   if(vencidos.length)alertHtml+='<div class="alert-box">⚠️ <strong>'+vencidos.length+' orçamento(s) vencidos</strong> sem resposta! <button class="btn btn-danger btn-sm" onclick="filtrarHistVencidos()" style="margin-left:8px">Ver histórico</button> <button class="btn btn-wpp btn-sm" onclick="abrirFollowupMassa()" style="margin-left:6px">💬 Follow-up em massa</button></div>';
   if(vencendo.length)alertHtml+='<div class="warn-box">🕐 <strong>'+vencendo.length+' orçamento(s) vencem em até 48h!</strong> <button class="btn btn-yellow btn-sm" onclick="filtrarHistVencendo()" style="margin-left:8px">Ver</button></div>';
+  alertHtml+=avisoSemCusto(resMes.semCusto,resMes.semCustoValor,'deste mês','mes');
   // Lembrete de backup em arquivo (segunda cópia, fora da nuvem): a cada 30 dias
   try{
     var ub=parseInt(localStorage.getItem('orcpro_ultimo_backup')||'0',10);
@@ -9494,7 +9499,7 @@ function renderDash(){
   alertas.innerHTML=alertHtml;
 
   // ── GRÁFICO BARRAS — Faturamento real: apenas orçamentos Aprovados ──
-  var mesesOrd=[];for(var i=5;i>=0;i--){var dd=new Date();dd.setMonth(dd.getMonth()-i);mesesOrd.push(dd.toISOString().substring(0,7));}
+  var mesesOrd=[];for(var i=5;i>=0;i--){var dd=new Date();dd.setDate(1);dd.setMonth(dd.getMonth()-i);mesesOrd.push(dd.toISOString().substring(0,7));}
   var maxV=mesesOrd.reduce(function(mx,m){return Math.max(mx,mesesAprov[m]||0);},1);
   var bW=50,bGap=16,padL=68,padR=14,padTop=28,svgH=190,barArea=108,svgW=(bW+bGap)*6+padL+padR;
   var baseY=svgH-30;
@@ -9767,19 +9772,20 @@ function renderDashACobrar(){
     }).join('');
 }
 
-// Taxa de conversão: aprovados ÷ total
+// Taxa de conversão: orçamentos aprovados ÷ orçamentos feitos. Venda Rápida já nasce aprovada, então não entra.
+function conversaoOrcamentos(hist){
+  var o=hist.filter(function(h){return h.tipoRegistro!=='venda_rapida'&&h.status!=='Rascunho';}),n=function(s){return o.filter(function(h){return h.status===s;}).length;};
+  var ap=n('Aprovado');
+  return{total:o.length,aprovados:ap,recusados:n('Recusado'),taxa:o.length?ap/o.length*100:0};
+}
 function renderDashConversao(){
   var el=ge('dash-conversao');if(!el)return;
-  var hist=getHist().filter(function(h){return h.status!=='Rascunho';});
-  var total=hist.length;
-  var aprovados=hist.filter(function(h){return h.status==='Aprovado';}).length;
-  var recusados=hist.filter(function(h){return h.status==='Recusado';}).length;
-  var taxa=total>0?(aprovados/total*100):0;
+  var c=conversaoOrcamentos(getHist()),total=c.total,aprovados=c.aprovados,recusados=c.recusados,taxa=c.taxa;
   var cor=taxa>=60?'var(--green)':taxa>=35?'var(--yellow)':'var(--red)';
   el.innerHTML=
     '<div style="text-align:center;padding:10px 0">'+
       '<div style="font-size:38px;font-weight:800;color:'+cor+'">'+taxa.toFixed(0)+'%</div>'+
-      '<div style="font-size:11px;color:rgba(255,255,255,.4)">dos orçamentos viram venda</div>'+
+      '<div style="font-size:11px;color:rgba(255,255,255,.4)">dos orçamentos viram venda (sem contar a Venda Rápida)</div>'+
     '</div>'+
     '<div style="display:flex;gap:8px;margin-top:8px">'+
       '<div style="flex:1;text-align:center;background:rgba(34,197,94,.1);border-radius:8px;padding:8px"><div style="font-size:16px;font-weight:700;color:var(--green)">'+aprovados+'</div><div style="font-size:10px;color:rgba(255,255,255,.4)">Aprovados</div></div>'+
@@ -9795,12 +9801,10 @@ function renderDashLucrativos(){
   var lucroPorProduto={};
   hist.forEach(function(h){
     (h.items||[]).forEach(function(it){
-      if(!it.desc)return;
       var qty=parseFloat(it.qty)||0;
-      var price=parseFloat(it.price)||0;
       var custo=parseFloat(it.custo)||0;// custo total do item (já multiplicado por qty no save)
-      var receita=qty*price;
-      var lucro=receita-custo;
+      if(!it.desc||!(custo>0))return;// sem custo não dá para saber o lucro
+      var lucro=calcItemSub(it)*(1-(parseFloat(h.descGeral)||0)/100)-custo;
       if(!lucroPorProduto[it.desc])lucroPorProduto[it.desc]={lucro:0,qty:0};
       lucroPorProduto[it.desc].lucro+=lucro;
       lucroPorProduto[it.desc].qty+=qty;
@@ -9809,7 +9813,7 @@ function renderDashLucrativos(){
   var ranking=Object.keys(lucroPorProduto).map(function(k){return{nome:k,lucro:lucroPorProduto[k].lucro,qty:lucroPorProduto[k].qty};});
   ranking.sort(function(a,b){return b.lucro-a.lucro;});
   ranking=ranking.slice(0,6);
-  if(!ranking.length){el.innerHTML='<div style="padding:20px;text-align:center;color:rgba(255,255,255,.35);font-size:12px">Sem vendas aprovadas ainda.</div>';return;}
+  if(!ranking.length){el.innerHTML='<div style="padding:20px;text-align:center;color:rgba(255,255,255,.35);font-size:12px">Nenhuma venda com custo informado ainda.</div>';return;}
   var maxLucro=ranking[0].lucro||1;
   el.innerHTML=ranking.map(function(r,i){
     var pct=maxLucro>0?(r.lucro/maxLucro*100):0;
