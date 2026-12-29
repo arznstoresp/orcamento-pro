@@ -105,7 +105,7 @@ details.ct-sec[open]>summary::after{transform:rotate(90deg)}
 @media (max-width:880px){.pe-cols{grid-template-columns:1fr!important}}
 .ct-sub-titulo{font-size:12px;font-weight:700;color:var(--brand);margin-bottom:10px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
-.g2>*,.g3>*,.g4>*,.dash-2col>*,.dash-3col>*{min-width:0}
+.g2>*,.g3>*,.g4>*,.dash-2col>*{min-width:0}
 .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:11px}
 .g4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:11px}
 .mt{margin-top:11px}
@@ -197,32 +197,26 @@ table.itens td input,table.itens td select{padding:6px 7px;font-size:12px}
 .dash-lbl-dot.purple{background:#a855f7;box-shadow:0 0 6px rgba(168,85,247,.6)}
 .dash-val.purple{color:#a855f7;text-shadow:0 0 20px rgba(168,85,247,.3)}
 .dash-sub{font-size:11px;color:rgba(255,255,255,.5);margin-top:6px;display:flex;align-items:center;gap:5px}
+.dash-acao{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-bottom:14px}.dash-acao>*{min-width:0}
+.dash-card[onclick]{cursor:pointer}
 .dash-2col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
-.dash-3col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
 .dash-panel{background:var(--dark-card);border:1px solid var(--dark-border);border-radius:16px;padding:18px 20px;transition:border-color .2s}
 .dash-panel:hover{border-color:var(--dark-border2)}
 .dash-panel-title{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:rgba(255,255,255,.6);margin-bottom:14px;display:flex;align-items:center;gap:8px}
 .dash-panel-title-icon{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;background:rgba(255,107,0,.18)}
 .followup-list,.recent-orc{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto}
-.prod-rank{display:flex;flex-direction:column;gap:7px;max-height:none;overflow:visible}
-.followup-list::-webkit-scrollbar,.recent-orc::-webkit-scrollbar,.prod-rank::-webkit-scrollbar{width:3px}
-.followup-list::-webkit-scrollbar-thumb,.recent-orc::-webkit-scrollbar-thumb,.prod-rank::-webkit-scrollbar-thumb{background:var(--dark-border2);border-radius:99px}
+.followup-list::-webkit-scrollbar,.recent-orc::-webkit-scrollbar{width:3px}
+.followup-list::-webkit-scrollbar-thumb,.recent-orc::-webkit-scrollbar-thumb{background:var(--dark-border2);border-radius:99px}
 .followup-item{display:flex;align-items:center;justify-content:space-between;padding:9px 11px;border-radius:9px;border:1px solid var(--dark-border);background:var(--dark-card2);font-size:12px;transition:.15s}
 .followup-item.overdue{border-color:var(--red-border);background:var(--red-bg)}
 .followup-item.today{border-color:var(--brand-glow);background:rgba(255,107,0,.08)}
 .recent-item{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:9px;border:1px solid var(--dark-border);background:var(--dark-card2);font-size:12px;cursor:pointer;transition:.15s}
 .recent-item:hover{border-color:rgba(255,107,0,.4);background:rgba(255,107,0,.06)}
-.rank-item{display:flex;align-items:center;padding:8px 10px;border-radius:8px;background:var(--dark-card2);border:1px solid var(--dark-border);font-size:12px;gap:8px;transition:.15s}
-.rank-item:hover{background:rgba(255,107,0,.08);border-color:rgba(255,107,0,.3)}
 .avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;flex-shrink:0}
 .meta-bar-wrap{margin-top:8px}
 .meta-bar{height:8px;background:rgba(255,255,255,.06);border-radius:99px;overflow:hidden;margin-top:5px}
 .meta-bar-fill{height:100%;background:linear-gradient(90deg,var(--brand),var(--brand-l));border-radius:99px;transition:width .6s cubic-bezier(.4,0,.2,1);box-shadow:0 0 8px var(--brand-glow)}
 .meta-bar-fill.done{background:linear-gradient(90deg,var(--green),#4ade80);box-shadow:0 0 8px rgba(34,197,94,.4)}
-.donut-wrap{display:flex;align-items:center;gap:16px}
-.donut-legend{display:flex;flex-direction:column;gap:10px;flex:1}
-.donut-legend-item{display:flex;align-items:center;gap:8px;font-size:12px;color:rgba(255,255,255,.7)}
-.donut-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
 .chart-wrap{overflow:hidden;margin-top:4px}
 .chart-bar{cursor:pointer;transition:all .2s}.chart-bar:hover{filter:brightness(1.15)}
 /* STAT CARDS preview */
@@ -410,7 +404,7 @@ table.cat td{padding:7px 6px;border-bottom:1px solid var(--dark-border);font-siz
   .dash-card-icon{font-size:20px}
 
   /* Painéis lado a lado (gráfico + ranking) empilham */
-  .dash-2col,.dash-3col{grid-template-columns:1fr;gap:12px}
+  .dash-2col{grid-template-columns:1fr;gap:12px}
 
   /* Inputs e botões maiores — touch target mínimo de 40px de altura */
   input,select,textarea{font-size:16px;padding:11px 12px}/* 16px evita zoom automático do iOS ao focar */
@@ -624,22 +618,31 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
       <div class="dash-grid" id="dash-kpis"></div>
       <div style="margin-bottom:14px" id="dash-meta-wrap"></div>
 
-      <!-- Novos painéis: Orçamentos a cobrar + Taxa de conversão -->
-      <div class="dash-2col">
-        <div class="dash-panel">
+      <!-- Só aparece quando há algo a fazer -->
+      <div class="dash-acao" id="dash-acao">
+        <div class="dash-panel" id="dash-painel-cobrar">
           <div class="dash-panel-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
-            <span><span class="dash-panel-title-icon">💰</span>Orçamentos a cobrar <span style="font-size:10px;color:rgba(255,255,255,.35);font-weight:400;text-transform:none;letter-spacing:0">(dinheiro na mesa)</span></span>
+            <span style="display:inline-flex;align-items:center;gap:8px"><span class="dash-panel-title-icon">💰</span>Orçamentos esperando resposta</span>
             <button id="btn-cobrar-todos" class="btn btn-wpp btn-sm" style="font-size:11px;padding:4px 10px;display:none" onclick="cobrarTodosPendentes()">💬 Cobrar todos</button>
           </div>
           <div id="dash-a-cobrar"></div>
         </div>
-        <div class="dash-panel">
-          <div class="dash-panel-title"><span class="dash-panel-title-icon">🎯</span>Taxa de conversão</div>
-          <div id="dash-conversao"></div>
+        <div class="dash-panel" id="dash-painel-followups">
+          <div class="dash-panel-title"><span class="dash-panel-title-icon">📞</span>Retornos marcados</div>
+          <div class="followup-list" id="dash-followups"></div>
         </div>
       </div>
 
-      <!-- Ranking de lucratividade + Clientes para reativar -->
+      <div class="dash-2col">
+        <div class="dash-panel">
+          <div class="dash-panel-title"><span class="dash-panel-title-icon">📈</span>Faturamento últimos 6 meses <span style="font-size:10px;color:rgba(255,255,255,.35);font-weight:400;text-transform:none;letter-spacing:0">(aprovados)</span></div>
+          <div class="chart-wrap" id="dash-chart"></div>
+        </div>
+        <div class="dash-panel">
+          <div class="dash-panel-title"><span class="dash-panel-title-icon">📋</span>Últimas vendas e orçamentos</div>
+          <div class="recent-orc" id="dash-recentes"></div>
+        </div>
+      </div>
       <div class="dash-2col">
         <div class="dash-panel">
           <div class="dash-panel-title"><span class="dash-panel-title-icon">💎</span>Produtos mais lucrativos <span style="font-size:10px;color:rgba(255,255,255,.35);font-weight:400;text-transform:none;letter-spacing:0">(vendas com custo informado)</span></div>
@@ -648,30 +651,6 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
         <div class="dash-panel">
           <div class="dash-panel-title"><span class="dash-panel-title-icon">🔄</span>Clientes para reativar</div>
           <div id="dash-reativar"></div>
-        </div>
-      </div>
-      <div class="dash-2col">
-        <div class="dash-panel">
-          <div class="dash-panel-title"><span class="dash-panel-title-icon">📈</span>Faturamento últimos 6 meses <span style="font-size:10px;color:rgba(255,255,255,.35);font-weight:400;text-transform:none;letter-spacing:0">(aprovados)</span></div>
-          <div class="chart-wrap" id="dash-chart"></div>
-        </div>
-        <div class="dash-panel">
-          <div class="dash-panel-title"><span class="dash-panel-title-icon">🏆</span>Top produtos mais orçados</div>
-          <div class="prod-rank" id="dash-topprods"></div>
-        </div>
-      </div>
-      <div class="dash-3col">
-        <div class="dash-panel">
-          <div class="dash-panel-title" id="dash-followups-title"><span class="dash-panel-title-icon">⚠️</span>Follow-ups pendentes</div>
-          <div class="followup-list" id="dash-followups"></div>
-        </div>
-        <div class="dash-panel">
-          <div class="dash-panel-title"><span class="dash-panel-title-icon">📋</span>Orçamentos recentes</div>
-          <div class="recent-orc" id="dash-recentes"></div>
-        </div>
-        <div class="dash-panel">
-          <div class="dash-panel-title"><span class="dash-panel-title-icon">📊</span>Status geral</div>
-          <div id="dash-status-chart"></div>
         </div>
       </div>
     </div>
@@ -1691,6 +1670,11 @@ body.papel-vendedor #tmargem-wrap{display:none!important}
           <div class="dash-panel-title"><span class="dash-panel-title-icon">🥧</span>Despesas por categoria</div>
           <div id="mei-cat-chart"></div>
         </div>
+      </div>
+
+      <div class="dash-panel" style="margin-bottom:14px">
+        <div class="dash-panel-title"><span class="dash-panel-title-icon">🎯</span>Taxa de conversão</div>
+        <div id="dash-conversao"></div>
       </div>
 
       <!-- BREAK-EVEN -->
@@ -9296,7 +9280,7 @@ function renderMEI(){
 
   // ── KPIs ──
   ge('mei-kpis').innerHTML=
-    meiCard('Receita Bruta '+anoSel,'orange','💰',fmt(receitaBruta),countAprovados+' orçamento'+(countAprovados===1?'':'s')+' aprovado'+(countAprovados===1?'':'s'))+
+    meiCard('Receita Bruta '+anoSel,'orange','💰',fmt(receitaBruta),countAprovados+' venda'+(countAprovados===1?'':'s')+(countAprovados?', média de '+fmt(receitaBruta/countAprovados):''))+
     meiCard('Custo de Produtos','blue','📦',fmt(custoProdutos),'Das vendas com custo informado')+
     meiCard('Custos do ano','yellow','🏠',fmt(somarMeses(mesesData,'fixos')+somarMeses(mesesData,'rh')+somarMeses(mesesData,'despesa')),'Fixos, DAS, folha e despesas')+
     meiCard('Lucro Real','green','📈',fmt(lucroReal),lucroReal>=0?'Resultado positivo':'Atenção: resultado negativo');
@@ -9435,6 +9419,7 @@ function renderMEI(){
 
   // ── Break-Even e Pró-labore ──
   renderBreakEvenEProlabore(anoSel,mesesData);
+  renderDashConversao(hist);
   renderDRE();
 
   // ── Tabela de Custos Fixos/Variáveis (mês atual editável + histórico) ──
@@ -9579,24 +9564,16 @@ function _renderSaudacaoDash(){
   var el=ge('dash-saudacao');if(!el)return;
   var h=new Date().getHours();
   var saud=h<12?'☀️ Bom dia':h<18?'🌤️ Boa tarde':'🌙 Boa noite';
-  // Nome: primeiro tenta email da sessão, senão nome da empresa
-  var nome='';
-  try{var s=getSession&&getSession();if(s&&s.user&&s.user.email){nome=s.user.email.split('@')[0];nome=nome.charAt(0).toUpperCase()+nome.slice(1);}}catch(e){}
-  if(!nome){var cfg=getCfg();nome=cfg.nome||'';}
-  // Resumo rápido do dia
-  var hist=getHist(),hoje2=hoje(),mes=hoje2.substring(0,7);
-  var pendHoje=hist.filter(function(h){return (h.status==='Aguardando aprovação'||h.status==='Em revisão');}).length;
-  var fatMes=0;hist.forEach(function(h){if(h.status==='Aprovado'&&(h.data||'').substring(0,7)===mes)fatMes+=calcHistTotal(h);});
-  var resumo=pendHoje>0?'<span style="font-size:12px;color:var(--dark-text2)"><span style="color:#fbbf24">⏳ '+pendHoje+' aguardando aprovação</span></span>':'';
-  el.innerHTML='<div><span style="font-size:15px;font-weight:700;color:var(--dark-text)">'+saud+(nome?', '+nome:'')+'!</span>'+(resumo?'<br>'+resumo:'')+'</div>'+
+  var nome=getCfg().nome||'';
+  el.innerHTML='<div><span style="font-size:15px;font-weight:700;color:var(--dark-text)">'+saud+(nome?', '+escHtml(nome):'')+'!</span></div>'+
     '<button class="btn btn-sm btn-out" onclick="renderDash()" style="font-size:12px;padding:5px 12px;white-space:nowrap" title="Atualizar dashboard">🔄 Atualizar</button>';
 }
 
 function renderDash(){
   _renderSaudacaoDash();
   var hist=getHist(),clientes=getClientes(),hoje2=hoje(),mes=hoje2.substring(0,7);
-  var totalMesAprovado=0,totalPend=0,totalAprov=0,countMesAprov=0,countAprov=0,countPerd=0,countExp=0;
-  var meses={},mesesAprov={},prods={};
+  var totalMesAprovado=0,countMesAprov=0;
+  var mesesAprov={};
   // mês anterior para comparação
   var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);// dia 1: no dia 31 o mês anterior pulava
   var mesAnterior=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
@@ -9607,40 +9584,35 @@ function renderDash(){
     var hm=(h.data||'').substring(0,7);
     if(hm===mes&&h.status==='Aprovado'){totalMesAprovado+=total;countMesAprov++;}
     if(hm===mesAnterior&&h.status==='Aprovado')totalMesAnt+=total;
-    if(h.status==='Aguardando aprovação'||h.status==='Em revisão')totalPend+=total;
-    if(h.status==='Aprovado'){totalAprov+=total;countAprov++;}
-    if(h.status==='Recusado')countPerd++;
-    if(h.status==='Expirado')countExp++;
-    if(hm)meses[hm]=(meses[hm]||0)+total;// total do funil (usado nos KPI cards)
-    if(hm&&h.status==='Aprovado')mesesAprov[hm]=(mesesAprov[hm]||0)+total;// só aprovados (usado no gráfico)
-    // Top Produtos considera apenas orçamentos efetivamente aprovados (vendas reais), não qualquer status
-    if(h.status==='Aprovado')(h.items||[]).forEach(function(it){if(it.desc)prods[it.desc]=(prods[it.desc]||0)+it.qty;});
+    if(hm&&h.status==='Aprovado')mesesAprov[hm]=(mesesAprov[hm]||0)+total;
   });
   var fuV=clientes.filter(function(c){return c.followup&&c.followup<hoje2;}).length;
   var fuH=clientes.filter(function(c){return c.followup===hoje2;}).length;
   var cfg=getCfg();
-  var ticket=countAprov>0?totalAprov/countAprov:0;
   var resMes=resultadoAno(mes.substring(0,4))[parseInt(mes.substring(5),10)-1];
 
   // Variação mês vs mês anterior
   var varMes=totalMesAnt>0?((totalMesAprovado-totalMesAnt)/totalMesAnt)*100:null;
 
   // ── KPI CARDS ──
-  var countPend=hist.filter(function(h){return h.status==='Aguardando aprovação'||h.status==='Em revisão';}).length;
+  // Só o mês e o que falta entrar e sair. Totais do ano ficam em Resultado.
+  var receber={total:0,atrasado:0},pagar={total:0,atrasado:0};
+  getContasReceber().forEach(function(c){var st=getStatusContaReceber(c);if(st==='pago')return;receber.total+=c.valor;if(st==='vencido')receber.atrasado+=c.valor;});
+  montarListaContasPagar().forEach(function(l){if(l.pago)return;pagar.total+=l.valor;if(l.vencimento<hoje2)pagar.atrasado+=l.valor;});
+  function atraso(o,vazio){return!(o.total>0)?vazio:o.atrasado>0?'<span style="color:var(--red);font-weight:700">'+fmt(o.atrasado)+' em atraso</span>':'Nada em atraso';}
   ge('dash-kpis').innerHTML=
-    dkv('Faturado no mês','orange','💰',fmt(totalMesAprovado),countMesAprov+' venda'+(countMesAprov===1?'':'s'),varMes)+
-    dkv('Aguardando','yellow','⏳',fmt(totalPend),countPend+' orçamento'+(countPend===1?'':'s'),null)+
-    dkv('Total aprovado','green','✅',fmt(totalAprov),countAprov+' venda'+(countAprov===1?'':'s'),null)+
-    dkv('Lucro do mês','purple','📊',fmt(resMes.lucro),'Sobra das vendas '+fmt(resMes.sobra)+' − contas do mês '+fmt(resMes.fixos+resMes.rh+resMes.despesa),null)+
-    dkv('Ticket médio','blue','📈',fmt(ticket),'Por venda aprovada',null);
+    dkv('Faturado no mês','orange','💰',fmt(totalMesAprovado),countMesAprov+' venda'+(countMesAprov===1?'':'s')+(countMesAprov?', média de '+fmt(totalMesAprovado/countMesAprov):''),varMes)+
+    dkv('Lucro do mês','green','📊',fmt(resMes.lucro),'Sobra das vendas '+fmt(resMes.sobra)+' − contas do mês '+fmt(resMes.fixos+resMes.rh+resMes.despesa),null)+
+    dkv('Falta receber','blue','💵',fmt(receber.total),atraso(receber,'Tudo recebido'),null,'receber')+
+    dkv('Falta pagar','yellow','📤',fmt(pagar.total),'<span>'+(pagar.total>0?'Neste mês. ':'')+atraso(pagar,'Contas do mês pagas')+'</span>',null,'pagar');
 
-  function dkv(l,cls,ico,v,sub,vari){
+  function dkv(l,cls,ico,v,sub,vari,tela){
     var variHtml='';
     if(vari!==null){
       var positivo=vari>=0;
-      variHtml='<span style="display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:99px;background:'+(positivo?'var(--green-bg)':'var(--red-bg)')+';color:'+(positivo?'var(--green)':'var(--red)')+'">'+( positivo?'▲':'▼')+' '+Math.abs(vari).toFixed(1)+'%</span>';
+      variHtml='<span style="display:inline-flex;white-space:nowrap;align-items:center;gap:3px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:99px;background:'+(positivo?'var(--green-bg)':'var(--red-bg)')+';color:'+(positivo?'var(--green)':'var(--red)')+'">'+( positivo?'▲':'▼')+' '+Math.abs(vari).toFixed(1)+'%</span>';
     }
-    return'<div class="dash-card '+(cls||'')+'">'+
+    return'<div class="dash-card '+(cls||'')+'"'+(tela?' role="button" tabindex="0" title="Abrir a lista" onclick="showView(\''+tela+'\')" onkeydown="if(event.key===\'Enter\')this.click()"':'')+'>'+
       '<div class="dash-card-icon">'+ico+'</div>'+
       '<div class="dash-lbl"><span class="dash-lbl-dot '+(cls||'')+'"></span>'+l+'</div>'+
       '<div class="dash-val '+(cls||'')+'">'+v+'</div>'+
@@ -9733,69 +9705,8 @@ function renderDash(){
     ge('dash-chart').innerHTML='<svg viewBox="0 0 '+svgW+' '+svgH+'" style="width:100%;overflow:visible">'+bars+'</svg>';
   }
 
-  // ── STATUS DONUT SVG ──
-  var totH=hist.length||1;
-  var aprov=countAprov,pend=hist.filter(function(h){return h.status==='Aguardando aprovação'||h.status==='Em revisão';}).length,perd=countPerd+countExp;
-  var outros=Math.max(0,totH-aprov-pend-perd);
-  var segmentos=[{v:aprov,c:'#16a34a',l:'Aprovados'},{v:pend,c:'#FF6B00',l:'Pendentes'},{v:perd,c:'#dc2626',l:'Perdidos'},{v:outros,c:'#E0E0E0',l:'Outros'}].filter(function(s){return s.v>0;});
-  var cx=54,cy=54,r=42,ir=28,circum=2*Math.PI*r,start=0;
-  var arcs='';
-  segmentos.forEach(function(s){
-    var pctS=s.v/totH;var arc=pctS*circum;
-    var offset=circum-arc;
-    arcs+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="'+s.c+'" stroke-width="12" stroke-dasharray="'+arc+' '+(circum-arc)+'" stroke-dashoffset="'+(circum*(1-start))+'" transform="rotate(-90 '+cx+' '+cy+')" style="transition:stroke-dasharray .5s"><title>'+s.l+': '+s.v+' ('+Math.round((s.v/totH)*100)+'%)</title></circle>';
-    start+=pctS;
-  });
-  var legendItems=segmentos.map(function(s){
-    var pct=Math.round((s.v/totH)*100);
-    return'<div class="donut-legend-item">'+
-      '<div class="donut-dot" style="background:'+s.c+';box-shadow:0 0 6px '+s.c+'"></div>'+
-      '<span style="flex:1;color:rgba(255,255,255,.8);font-size:13px">'+s.l+'</span>'+
-      '<span style="font-weight:800;color:#F0F0F5;font-size:14px;min-width:24px;text-align:right">'+s.v+'</span>'+
-      '<span style="color:rgba(255,255,255,.45);margin-left:6px;font-size:11px;min-width:32px;text-align:right">'+pct+'%</span>'+
-    '</div>';
-  }).join('');
-  ge('dash-status-chart').innerHTML=
-    '<div class="donut-wrap">'+
-      '<div style="position:relative;flex-shrink:0">'+
-        '<svg width="108" height="108" viewBox="0 0 108 108">'+arcs+
-          '<text x="'+cx+'" y="'+(cy+6)+'" text-anchor="middle" font-size="18" font-weight="800" fill="#F0F0F5">'+totH+'</text>'+
-          '<text x="'+cx+'" y="'+(cy+20)+'" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.5)" font-weight="500">total</text>'+
-        '</svg>'+
-      '</div>'+
-      '<div class="donut-legend">'+legendItems+'</div>'+
-    '</div>';
-
-  // ── TOP PRODUTOS ──
-  var topProds=Object.entries(prods).sort(function(a,b){return b[1]-a[1];}).slice(0,5);
-  var maxQ=topProds.length?topProds[0][1]:1;
-  var prodsList=ge('dash-topprods');
-  if(!topProds.length){
-    prodsList.innerHTML='<div style="color:rgba(255,255,255,.4);font-size:13px;text-align:center;padding:20px">Nenhum produto orçado ainda.</div>';
-  } else {
-    prodsList.innerHTML=topProds.map(function(p,i){
-      var pct=Math.round((p[1]/maxQ)*100);
-      var cores=['var(--brand)','var(--green)','var(--blue)','var(--yellow)','rgba(255,255,255,.4)'];
-      var cor=cores[i]||'rgba(255,255,255,.4)';
-      // buscar foto do produto
-      var prod=getProdutos().find(function(x){return x.nome===p[0];});
-      var fotoHtml=prod&&prod.foto?
-        '<img src="'+prod.foto+'" style="width:28px;height:28px;object-fit:cover;border-radius:6px;flex-shrink:0">':
-        '<div style="width:28px;height:28px;border-radius:6px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0">📦</div>';
-      return'<div class="rank-item">'+
-        '<span style="font-size:11px;font-weight:800;color:'+cor+';width:18px;flex-shrink:0">'+(i+1)+'</span>'+
-        fotoHtml+
-        '<div style="flex:1;min-width:0">'+
-          '<div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(255,255,255,.85)">'+escHtml(p[0])+'</div>'+
-          '<div style="height:4px;background:rgba(255,255,255,.08);border-radius:99px;margin-top:5px"><div style="height:100%;width:'+pct+'%;background:'+cor+';border-radius:99px;transition:width .4s"></div></div>'+
-        '</div>'+
-        '<span style="font-size:12px;font-weight:700;color:rgba(255,255,255,.5);flex-shrink:0;margin-left:8px">'+p[1]+' un</span>'+
-      '</div>';
-    }).join('');
-  }
-
-  // ── FOLLOW-UPS (com fallback inteligente) ──
-  var fu=clientes.filter(function(c){return c.followup&&c.followup<=hoje2;}).sort(function(a,b){return a.followup>b.followup?1:-1;}).slice(0,5);
+  // ── RETORNOS MARCADOS ── só os de hoje e dos últimos 7 dias; os mais antigos ficam em Clientes
+  var fu=clientes.filter(function(c){return c.followup&&c.followup<=hoje2&&diasDesde(c.followup)<=7;}).sort(function(a,b){return a.followup>b.followup?1:-1;}).slice(0,5);
 
   if(fu.length){
     ge('dash-followups').innerHTML=fu.map(function(c){
@@ -9815,53 +9726,15 @@ function renderDash(){
         '</div>'+
       '</div>';
     }).join('');
-    var ttl=ge('dash-followups-title');if(ttl)ttl.innerHTML='<span class="dash-panel-title-icon">⚠️</span>Follow-ups pendentes';
-  } else {
-    // Sem follow-ups agendados — sugerir clientes sem contato recente (inatividade ≥ 14 dias)
-    var LIMITE_DIAS=14;
-    var hojeDate=new Date();
-    var inativos=clientes.filter(function(c){
-      if(!c.ultimoContato)return false;
-      if(c.status==='Fechado'||c.status==='Perdido')return false;
-      var ultimo=new Date(c.ultimoContato+'T12:00');
-      var diasInativo=Math.floor((hojeDate-ultimo)/(1000*60*60*24));
-      return diasInativo>=LIMITE_DIAS;
-    }).sort(function(a,b){return a.ultimoContato<b.ultimoContato?-1:1;}).slice(0,5);
-
-    var ttl=ge('dash-followups-title');
-    if(!inativos.length){
-      if(ttl)ttl.innerHTML='<span class="dash-panel-title-icon">⚠️</span>Follow-ups pendentes';
-      ge('dash-followups').innerHTML='<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:6px"><div style="font-size:28px">✅</div><div style="font-size:13px;color:rgba(255,255,255,.4)">Tudo em dia — nenhum follow-up pendente</div></div>';
-    } else {
-      if(ttl)ttl.innerHTML='<span class="dash-panel-title-icon">💤</span>Sem contato recente';
-      ge('dash-followups').innerHTML=
-        '<div style="font-size:10px;color:rgba(255,255,255,.4);margin-bottom:6px;line-height:1.5">Nenhum follow-up agendado. Sugestão: reative estes clientes.</div>'+
-        inativos.map(function(c){
-          var ini=c.nome?c.nome.charAt(0).toUpperCase():'?';
-          var cores=['#FF6B00','#16a34a','#1d4ed8','#9333ea','#dc2626'];
-          var cor=cores[c.nome?c.nome.charCodeAt(0)%5:0];
-          var diasInativo=Math.floor((hojeDate-new Date(c.ultimoContato+'T12:00'))/(1000*60*60*24));
-          return'<div class="followup-item">'+
-            '<div class="avatar" style="background:'+cor+';width:30px;height:30px;font-size:12px;flex-shrink:0">'+ini+'</div>'+
-            '<div style="flex:1;margin-left:8px;min-width:0">'+
-              '<div style="font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(255,255,255,.85)">'+escHtml(c.nome)+'</div>'+
-              '<div style="font-size:10px;color:rgba(255,255,255,.4)">Sem contato há '+diasInativo+' dias</div>'+
-            '</div>'+
-            '<div style="display:flex;gap:4px;flex-shrink:0">'+
-              (c.wpp?'<button class="btn btn-wpp btn-sm" onclick="window.open(\''+linkWpp(c.wpp)+'\',\'_blank\')" title="WhatsApp">💬</button>':'')+
-              '<button class="btn btn-out btn-sm" onclick="editCliente(\''+c.id+'\')" title="Editar">✏️</button>'+
-            '</div>'+
-          '</div>';
-        }).join('');
-    }
   }
+  ge('dash-painel-followups').style.display=fu.length?'':'none';
 
   // ── RECENTES ──
   var statusCor={Aprovado:'var(--green)',Recusado:'var(--red)','Em revisão':'var(--blue)',Expirado:'rgba(255,255,255,.4)'};
   var statusIco={Aprovado:'✅',Recusado:'❌','Em revisão':'🔄',Expirado:'⏰','Aguardando aprovação':'⏳'};
   ge('dash-recentes').innerHTML=!hist.length?
     '<div style="text-align:center;padding:20px;color:rgba(255,255,255,.4)">Nenhum orçamento salvo.</div>':
-    hist.slice(0,6).map(function(h){
+    ordenarHistPorData(hist).slice(0,6).map(function(h){
       var total=calcHistTotal(h);
       var cor=statusCor[h.status]||'var(--brand)';
       var ico=statusIco[h.status]||'📋';
@@ -9912,7 +9785,7 @@ function renderDash(){
 
   // ── NOVOS PAINÉIS: vendas e inteligência ──
   renderDashACobrar();
-  renderDashConversao();
+  ge('dash-acao').style.display=['dash-painel-cobrar','dash-painel-followups'].some(function(x){return ge(x).style.display!=='none';})?'':'none';
   renderDashLucrativos();
   renderDashReativar();
 }
@@ -9950,7 +9823,8 @@ function renderDashACobrar(){
     if(comWpp>0){btnTodos.style.display='';btnTodos.textContent='💬 Cobrar todos ('+comWpp+')';}
     else{btnTodos.style.display='none';}
   }
-  if(!pendentes.length){el.innerHTML='<div style="padding:20px;text-align:center;color:rgba(255,255,255,.35);font-size:12px">Nenhum orçamento pendente. Tudo em dia! 🎉</div>';return;}
+  ge('dash-painel-cobrar').style.display=pendentes.length?'':'none';
+  if(!pendentes.length){el.innerHTML='';return;}
   var totalPend=pendentes.reduce(function(a,h){return a+calcHistTotal(h);},0);
   el.innerHTML='<div style="font-size:11px;color:rgba(255,255,255,.5);margin-bottom:10px">Total parado: <strong style="color:var(--brand);font-size:14px">'+fmt(totalPend)+'</strong> em '+pendentes.length+' orçamento(s)</div>'+
     pendentes.slice(0,5).map(function(h){
@@ -9971,14 +9845,14 @@ function conversaoOrcamentos(hist){
   var ap=n('Aprovado');
   return{total:o.length,aprovados:ap,recusados:n('Recusado'),taxa:o.length?ap/o.length*100:0};
 }
-function renderDashConversao(){
+function renderDashConversao(hist){
   var el=ge('dash-conversao');if(!el)return;
-  var c=conversaoOrcamentos(getHist()),total=c.total,aprovados=c.aprovados,recusados=c.recusados,taxa=c.taxa;
+  var c=conversaoOrcamentos(hist),total=c.total,aprovados=c.aprovados,recusados=c.recusados,taxa=c.taxa;
   var cor=taxa>=60?'var(--green)':taxa>=35?'var(--yellow)':'var(--red)';
   el.innerHTML=
     '<div style="text-align:center;padding:10px 0">'+
       '<div style="font-size:38px;font-weight:800;color:'+cor+'">'+taxa.toFixed(0)+'%</div>'+
-      '<div style="font-size:11px;color:rgba(255,255,255,.4)">dos orçamentos viram venda (sem contar a Venda Rápida)</div>'+
+      '<div style="font-size:11px;color:rgba(255,255,255,.4)">dos orçamentos do ano viraram venda (sem contar a Venda Rápida)</div>'+
     '</div>'+
     '<div style="display:flex;gap:8px;margin-top:8px">'+
       '<div style="flex:1;text-align:center;background:rgba(34,197,94,.1);border-radius:8px;padding:8px"><div style="font-size:16px;font-weight:700;color:var(--green)">'+aprovados+'</div><div style="font-size:10px;color:rgba(255,255,255,.4)">Aprovados</div></div>'+
