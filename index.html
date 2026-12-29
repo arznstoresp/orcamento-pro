@@ -11179,18 +11179,20 @@ function sublSalvarMaquinas(){
 function sublHtml(){
   var v=sublLer(),maq=getMaquinarios();
   function num(c,rot){return'<label>'+rot+'<input id="pv-subl-'+c+'" type="number" min="0" step="0.001" inputmode="decimal" value="'+v[c]+'" onchange="sublSalvar(\''+c+'\',this.value)"></label>';}
-  return SUBL_CAMPOS.map(function(g){return'<div class="pe-linha"><div class="ct-sub-titulo">'+g[0]+'</div><div class="pe-faixas">'+g[1].map(function(x){return num(x[0],x[1]);}).join('')+(g[0].indexOf('Embalagem')===0?num('semEmbalagemDesde','Sem embalagem a partir de (peças)').replace("sublSalvar('semEmbalagemDesde'","sublSalvar('sublSemEmbalagemDesde'"):'')+'</div></div>';}).join('')+
+  return SUBL_CAMPOS.map(function(g){return'<div class="pe-linha"><div class="ct-sub-titulo">'+g[0]+'</div><div class="pe-faixas">'+g[1].map(function(x){return num(x[0],x[1]);}).join('')+(g[0].indexOf('Embalagem')===0?num('semEmbalagemDesde','Sugerir sem embalagem a partir de (peças)').replace("sublSalvar('semEmbalagemDesde'","sublSalvar('sublSemEmbalagemDesde'"):'')+'</div></div>';}).join('')+
     '<div class="pe-linha"><div class="ct-sub-titulo">Máquinas usadas (desgaste por peça)</div>'+(maq.length?maq.map(function(m){return'<label class="pe-check" style="padding:4px 0;font-size:13px"><input type="checkbox" data-maq="'+escHtml(m.id)+'"'+(v.maquinas.indexOf(m.id)>=0?' checked':'')+' onchange="sublSalvarMaquinas()"> '+escHtml(m.nome)+' · '+fmt(custoPorPecaMaquina(m))+'</label>';}).join(''):'<p class="pe-nota">Nenhuma máquina cadastrada em Maquinários.</p>')+'</div>';
 }
 // Custo de sublimar o pedido. A peça em branco já está no campo Custo do produto: aqui entra só a perda dela.
-function sublCusto(q,custoPeca){
+// comEmb: true/false = escolhido no pedido; vazio = sugestão pela quantidade (Sem embalagem a partir de).
+function sublEmbalagem(v){return v.embCaixinha+v.embProtecao+v.embCartao+v.embBrinde;}
+function sublSugereEmbalagem(v,q){return!(v.semEmbalagemDesde>0&&q>=v.semEmbalagemDesde);}
+function sublCusto(q,custoPeca,comEmb){
   var v=sublLer(),mat=sublConsumiveis(v),perda=(mat+custoPeca)*v.perdaCanecas/100;
   var maq=getMaquinarios().filter(function(m){return v.maquinas.indexOf(m.id)>=0;}).reduce(function(a,m){return a+custoPorPecaMaquina(m);},0);
   var mao=v.valorHora/60*(v.tempoPrensagem+v.tempoImpressao+v.tempoAcabamento+v.tempoEmbalagem+v.tempoArte/q);
-  var emb=v.embCaixinha+v.embProtecao+v.embCartao+v.embBrinde,av=[];
-  if(emb>0&&v.semEmbalagemDesde>0&&q>=v.semEmbalagemDesde){emb=0;av.push('Embalagem não incluída: você deixou sem embalagem a partir de '+v.semEmbalagemDesde+' peças. Dá para mudar em Meus valores.');}
+  var emb=(comEmb==null?sublSugereEmbalagem(v,q):comEmb)?sublEmbalagem(v):0;
   var un=mat+perda+maq+mao+emb;
-  return{un:un,tot:un*q,avisos:av,det:[['material',mat],['perda de '+String(v.perdaCanecas).replace('.',',')+'% com a peça',perda],['mão de obra',mao],['máquinas',maq],['embalagem',emb]].filter(function(x){return x[1]>0;}).map(function(x){return x[0]+' '+fmt(x[1]);}).join(' + ')};
+  return{un:un,tot:un*q,avisos:[],det:[['material',mat],['perda de '+String(v.perdaCanecas).replace('.',',')+'% com a peça',perda],['mão de obra',mao],['máquinas',maq],['embalagem',emb]].filter(function(x){return x[1]>0;}).map(function(x){return x[0]+' '+fmt(x[1]);}).join(' + ')};
 }
 function peRenderValores(abrir){
   var alvo=ge('pe-val'),abertos={};
@@ -11260,7 +11262,7 @@ function pvCompra(l,q,artes,esp){
 function pvCusto(id,q,artes,linhaId,custoPeca){
   var v=pvLer(id),av=[],tot=0,det='',ops=[],esp=pvNum(v.espaco),usada=null;
   if(!pvPronto(id))return{erro:'Preencha '+pvDef(id).nome+' na aba Meus valores para calcular.'};
-  if(pvDef(id).tipo==='subl')return sublCusto(q,custoPeca||0);
+  if(pvDef(id).tipo==='subl')return sublCusto(q,custoPeca||0,_peEmb);
   if(pvDef(id).tipo==='peca'){
     var l=v.linhas.find(function(x){return x.id===linhaId;}),min=pvNum(v.minimo);
     if(!l||!pvLinhaOk(id,l))return{erro:'Escolha um tipo ou tamanho com valor preenchido.'};
@@ -11308,7 +11310,7 @@ function peOpts(){
   if(id==='manual')h='<label class="lbl mt" for="pe-pers-un">Valor cobrado por peça (R$)</label><input id="pe-pers-un" type="number" min="0" step="0.01" inputmode="decimal" oninput="peCalc()"><label class="lbl mt" for="pe-pers-fixo">Taxa fixa do pedido (R$) <span class="lbl-hint">opcional</span></label><input id="pe-pers-fixo" type="number" min="0" step="0.01" inputmode="decimal" oninput="peCalc()">';
   else if(id){
     if(!pvPronto(id))h='<div class="warn-box mt">Você ainda não preencheu os valores de '+escHtml(pvDef(id).nome)+'. <button type="button" class="btn btn-out btn-sm" onclick="peAba(\'val\',\''+id+'\')">Preencher agora</button></div>';
-    else if(id==='subl')h='<p class="pe-nota mt">Usa os seus custos de sublimação. <button type="button" class="btn btn-out btn-sm" onclick="peAba(\'val\',\'subl\')">Ver ou mudar</button></p>';
+    else if(id==='subl')h='<p class="pe-nota mt">Usa os seus custos de sublimação. <button type="button" class="btn btn-out btn-sm" onclick="peAba(\'val\',\'subl\')">Ver ou mudar</button></p><div class="lbl">Embalagem neste pedido</div><div id="pe-emb" class="pe-tabs" role="group" aria-label="Embalagem neste pedido"><button type="button" onclick="peEscolherEmb(true)"></button><button type="button" onclick="peEscolherEmb(false)"></button></div><p id="pe-emb-nota" class="pe-nota" style="margin:6px 0 0"></p>';
     else{
       var area=pvDef(id).tipo==='area',ls=pvLinhasProntas(id);
       if(!area||ls.length>1)h='<label class="lbl mt" for="pe-linha">'+(area?'Opção':'Tipo ou tamanho')+'</label><select id="pe-linha" onchange="peCalc()">'+(area?'<option value="">A mais barata</option>':'')+ls.map(function(l){return'<option value="'+l.id+'"'+(l.id===linha?' selected':'')+'>'+escHtml(pvNomeLinha(l))+'</option>';}).join('')+'</select>';
@@ -11322,6 +11324,7 @@ function _peListar(){
   ge('pe-prod-lista').innerHTML=getProdutosProprios().map(function(p){return p.nome;}).concat(Object.keys(_peXbz)).map(function(n){return'<option value="'+escHtml(n)+'">';}).join('');
 }
 function peProdEscolhido(){
+  _peEmb=null;
   var nome=ge('pe-prod').value,p=getProdutos().find(function(x){return x.nome===nome;}),custo=p?parseFloat(p.custo)||0:_peXbz[nome];
   if(custo!=null)ge('pe-custo').value=custo.toFixed(2);
   peCalc();clearTimeout(_peTimer);
@@ -11333,10 +11336,21 @@ function peProdEscolhido(){
     }catch(e){}
   },300);
 }
+// Embalagem do pedido: vazio = sugestão pela quantidade, até a pessoa escolher. Volta à sugestão ao trocar de produto.
+var _peEmb=null;
+function peEscolherEmb(com){_peEmb=com;peCalc();}
+function peMostrarEmb(q){
+  var el=ge('pe-emb');if(!el)return;
+  var v=sublLer(),tot=sublEmbalagem(v),com=_peEmb==null?sublSugereEmbalagem(v,q):_peEmb,b=el.children;
+  b[0].textContent='Com embalagem (+ '+fmt(tot)+' por peça)';b[1].textContent='Sem embalagem';
+  [com,!com].forEach(function(on,i){b[i].className='btn btn-sm '+(on?'btn-brand':'btn-out');b[i].setAttribute('aria-pressed',on);});
+  ge('pe-emb-nota').textContent=_peEmb==null&&!com?'Sugestão para pedidos a partir de '+v.semEmbalagemDesde+' peças. Mude conforme combinar com o cliente.':'';
+}
 var _peUlt=null;
 function peCalc(){
   var res=ge('pe-res');if(!res)return;
   var q=Math.max(1,Math.floor(peNum('pe-qtd',1))),cp=Math.max(0,peNum('pe-custo',0)),ex=Math.max(0,peNum('pe-extra',0)),id=val('pe-proc'),r;
+  peMostrarEmb(q);
   if(!id)r={tot:0,un:0,det:'sem personalização',avisos:[]};
   else if(id==='manual'){
     var u=pvNum(val('pe-pers-un')),fx=pvNum(val('pe-pers-fixo'));
@@ -11350,6 +11364,11 @@ function peCalc(){
   var nome=ge('pe-prod').value.trim()||'Produto',l=id==='coco'&&ge('pe-linha')?ge('pe-linha').selectedOptions[0]:null;
   _peUlt={pu:pu,cu:cu,q:q,nome:nome,pers:!id?'':id==='manual'||id==='coco'?(l?l.textContent:'personalizado'):pvDef(id).nome,margem:mg};
   ge('pe-acoes').style.display='';
+  var outro='';
+  if(id==='subl'&&!(man>0)&&sublEmbalagem(sublLer())>0){
+    var com=r.det.indexOf('embalagem')>=0,cu2=cp+sublCusto(q,cp,!com).un+ex;
+    outro=(com?'Preço sem embalagem':'Preço com embalagem')+'|'+fmt(precoPorMargem(cu2))+' por peça';
+  }
   function lin(a,b,s){return'<div class="pe-lin"'+(s?' style="'+s+'"':'')+'><span>'+a+'</span><strong>'+b+'</strong></div>';}
   res.innerHTML='<div class="card-title">Resultado</div>'+
     '<div class="pe-preco"><small>Preço de venda por peça</small><b>'+fmt(pu)+'</b><span>'+q+(q===1?' peça':' peças')+' = '+fmt(pu*q)+'</span></div>'+
@@ -11357,7 +11376,7 @@ function peCalc(){
     lin('Produto',fmt(cp)+' por peça')+
     (id?lin('Personalização<small>'+escHtml(r.det)+'</small>',fmt(r.un)+' por peça'):'')+
     (ex?lin('Custos extras',fmt(ex)+' por peça'):'')+
-    lin('Custo por peça',fmt(cu))+lin('Custo do pedido',fmt(cu*q))+
+    lin('Custo por peça',fmt(cu))+lin('Custo do pedido',fmt(cu*q))+(outro?lin(outro.split('|')[0],outro.split('|')[1],'color:var(--dark-text3)'):'')+
     ((r.opcoes||[]).length>1?'<div class="pe-comp"><small>Comparação das opções, sem o frete</small>'+r.opcoes.map(function(o){var u=r.usada.op===o.op;return'<div'+(u?' class="usada"':'')+'><span>'+escHtml(o.nome)+(u?' (usada)':'')+'</span><span>'+(o.erro||o.det+' = <strong>'+fmt(o.tot)+'</strong>')+'</span></div>';}).join('')+'</div>':'')+
     r.avisos.map(function(a){return'<div class="warn-box mt">'+escHtml(a)+'</div>';}).join('')+
     (lucro<0?'<div class="warn-box mt">Com esse preço você tem prejuízo.</div>':'');
