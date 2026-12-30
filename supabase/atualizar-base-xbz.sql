@@ -110,10 +110,16 @@ begin
   return 'Tudo certo! A base fica pronta em até 10 minutos.';
 end $$;
 
+-- Mínimo para tratar a lista como completa: 90% da última lista completa
+create or replace function xbz.minimo() returns integer
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select ceil(itens * 0.9)::integer from xbz.atualizacoes where situacao = 'ok' order by id desc limit 1), 500)
+$$;
+
 -- Passo 2: grava a lista recebida
 create or replace function xbz.aplicar(p_lista jsonb) returns integer
 language plpgsql security definer set search_path = '' as $$
-declare v_itens integer; v_antes integer;
+declare v_itens integer;
 begin
   if jsonb_typeof(p_lista) is distinct from 'array' then
     raise exception 'A XBZ não devolveu uma lista de produtos.';
@@ -145,9 +151,8 @@ begin
   order by variante, estoque desc;
 
   select count(*) into v_itens from pg_temp.xbz_nova;
-  select count(*) into v_antes from public.precos_xbz where disponivel <> 'INDISPONÍVEL';
   -- Lista cortada ou com formato diferente não pode zerar a base
-  if v_itens < 500 or v_itens < v_antes / 2 then
+  if v_itens < 500 then
     raise exception 'Lista incompleta: % itens. A base não foi alterada.', v_itens;
   end if;
   if (select count(*) from pg_temp.xbz_nova where preco > 0) < v_itens / 2
@@ -178,7 +183,8 @@ begin
   where not exists (select 1 from public.precos_xbz p where p.codigo_variante = n.variante);
 
   update public.precos_xbz p set disponivel = 'INDISPONÍVEL', estoque = 0, atualizado_em = now()
-  where not exists (select 1 from pg_temp.xbz_nova n where n.variante = p.codigo_variante);
+  where v_itens >= xbz.minimo() -- lista parcial atualiza o que veio, mas não zera o que faltou
+    and not exists (select 1 from pg_temp.xbz_nova n where n.variante = p.codigo_variante);
 
   -- Um registro por modelo, a partir da cor com mais estoque
   update public.produtos_xbz p set
@@ -212,7 +218,10 @@ begin
         raise exception 'A XBZ respondeu %: %', coalesce(r.status_code::text, 'sem código'), left(coalesce(r.error_msg, r.content, ''), 200);
       end if;
       v_itens := xbz.aplicar(r.content::jsonb);
-      update xbz.atualizacoes set situacao = 'ok', terminou_em = now(), itens = v_itens where id = a.id;
+      update xbz.atualizacoes set terminou_em = now(), itens = v_itens,
+        situacao = case when v_itens >= xbz.minimo() then 'ok' else 'parcial' end,
+        detalhe = case when v_itens < xbz.minimo() then 'A XBZ mandou só parte da lista. O que faltou ficou como estava.' end
+      where id = a.id;
     exception when others then
       update xbz.atualizacoes set situacao = 'erro', terminou_em = now(), detalhe = left(sqlerrm, 300) where id = a.id;
     end;
