@@ -4,7 +4,7 @@
 --   select xbz.ligar('CNPJ', 'TOKEN');
 -- ATENÇÃO: este repositório é público. Nunca salvar aqui o CNPJ ou o token reais.
 --
--- O banco pede a lista completa à API de clientes da XBZ todo dia às 6h (Brasília)
+-- O banco pede a lista completa à API de clientes da XBZ todo dia às 6h20 (Brasília)
 -- e grava preço, estoque e foto. Nada é apagado: produto que saiu da lista fica
 -- "INDISPONÍVEL" com estoque 0. Produtos novos entram com status 'catalogo', que o
 -- botão "Sincronizar XBZ" ignora de propósito: importar milhares de produtos
@@ -78,7 +78,7 @@ begin
   return v_pedido;
 end $$;
 
--- Chamada de hora em hora, das 6h às 12h: só pede se a lista do dia ainda não entrou
+-- Chamada de hora em hora, das 6h20 às 12h20: só pede se a lista do dia ainda não entrou
 create or replace function xbz.tentar() returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -103,8 +103,8 @@ begin
     if v_id is null then perform vault.create_secret(r.valor, r.nome);
     else perform vault.update_secret(v_id, r.valor); end if;
   end loop;
-  -- 9h às 15h UTC = 6h às 12h em Brasília. A gravação confere a cada 5 minutos se há resposta pendente.
-  perform cron.schedule('xbz-pedir', '0 9-15 * * *', 'select xbz.tentar()');
+  -- 6h20 às 12h20 em Brasília: na hora cheia a XBZ devolve a lista pela metade. A gravação confere a cada 5 minutos se há resposta pendente.
+  perform cron.schedule('xbz-pedir', '20 9-15 * * *', 'select xbz.tentar()');
   perform cron.schedule('xbz-gravar', '*/5 * * * *', 'select xbz.gravar()');
   perform xbz.pedir();
   return 'Tudo certo! A base fica pronta em até 10 minutos.';
